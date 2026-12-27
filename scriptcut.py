@@ -85,7 +85,7 @@ def find_vo(folder):
 
 def kda_scan(video, progress):
     p = subprocess.Popen([sys.executable, "-u", os.path.join(HERE, "scan.py"), video], stdout=subprocess.PIPE,
-                         stderr=subprocess.PIPE, text=True)
+                         stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
     result = err = None
     for line in p.stdout:
         line = line.strip()
@@ -786,6 +786,7 @@ def flag_words(i, ct, f):
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")     # the panel reads UTF-8, whatever Windows is set to
     try:
         main()
     except Exception as e:

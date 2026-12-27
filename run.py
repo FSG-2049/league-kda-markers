@@ -6,7 +6,7 @@ video, extra = sys.argv[1], sys.argv[2:]
 name = os.path.splitext(os.path.basename(video))[0]
 os.makedirs(os.path.join(here, "out"), exist_ok=True)
 out = subprocess.run([sys.executable, "-u", os.path.join(here, "scan.py"), video], cwd=here,
-                     capture_output=True, text=True).stdout
+                     capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
 res = [l[7:] for l in out.splitlines() if l.startswith("RESULT ")]
 if not res:
     sys.exit("scan failed:\n" + out)

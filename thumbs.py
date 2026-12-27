@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from scriptcut import frame, say
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")     # the panel reads UTF-8, whatever Windows is set to
     d = sys.argv[1]
     b = json.load(open(os.path.join(d, "build.json"), encoding="utf-8"))
     os.makedirs(os.path.join(d, "t"), exist_ok=True)

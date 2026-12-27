@@ -1,24 +1,42 @@
-# League Prep
+<h1 align="center">League Prep</h1>
 
-A Premiere Pro panel that prepares League of Legends videos for editing. It reads the K/D/A counter in the recording, finds every
-kill, death and assist, and builds a timeline that is already cut and color-labelled, or just puts markers on your clips.
-Works with Summoner's Rift and Arena, one file per game or many games in one file.
+<p align="center">A Premiere Pro panel that prepares League of Legends videos for editing.<br>
+It reads the K/D/A counter in your recording, finds every kill, death and assist,<br>and builds a timeline that is already cut and color-labelled.</p>
+
+<p align="center"><a href="https://github.com/FSG-2049/league-prep/releases/latest"><b>Download for Windows</b></a></p>
+
+<p align="center"><img src="docs/images/cuts-wide.png" width="860" alt="The Cuts tab docked wide: a big picture of the chosen cut, a color bar of the whole game, and a list of every cut with its picture, kind and time"></p>
+
+- **Finds every fight.** Summoner's Rift and Arena, one file per game or many games in one file.
+- **Cuts or marks.** A new timeline with every fight cut and colored by kind, or only markers on your clips. Your older timelines are never touched.
+- **Jumps there.** Click a cut, or use the up and down keys, and Premiere's playhead goes to it.
+- **Follows a script.** With a DaVinci timeline and a script, it cuts what the script asks for and tells you what doesn't match.
+- **Stays on your PC.** Your videos are read on your own computer. Nothing is uploaded.
+
+<p align="center">
+  <img src="docs/images/cuts.png" width="270" alt="The Cuts tab in a narrow panel">
+  <img src="docs/images/built.png" width="270" alt="A finished build: a row per game with its cuts in color, and how many kills, deaths and assists were found">
+  <img src="docs/images/build.png" width="270" alt="The Build tab: pick a folder or clips, and the saved builds below">
+</p>
 
 ## Install
 
-1. Download `League-Prep-<version>.zip` from the [latest release](https://github.com/FSG-2049/league-kda-markers/releases/latest) and unzip it.
-2. Run `Install.cmd`, then restart Premiere. Open **Window > Extensions > KDA Markers**.
-3. It needs [Python](https://www.python.org/downloads/) 3.10 or newer with three packages: `python -m pip install numpy opencv-python zstandard`
-4. It needs [ffmpeg](https://ffmpeg.org/download.html) (`ffmpeg.exe` and `ffprobe.exe`).
-5. In the panel, click the gear, set the Python and ffmpeg paths, and click **Test the setup**.
+1. Download `League-Prep-<version>.zip` from the [latest release](https://github.com/FSG-2049/league-prep/releases/latest) and unzip it.
+2. Run `Install.cmd`. It also downloads Python and ffmpeg (about 190 MB, 390 MB on disk), which League Prep needs to read videos.
+3. Restart Premiere and open **Window > Extensions > League Prep**.
 
-Windows 10 or 11, Premiere Pro 2022 or newer; developed on Premiere 27. An NVIDIA card makes reading faster but isn't needed.
-The installer turns on Adobe's `PlayerDebugMode`, because Premiere otherwise only loads panels from Adobe's store.
-Windows may warn about the download, because it isn't code-signed.
+You need 64-bit Windows 10 or 11 and Premiere Pro 2022 or newer; it's developed on Premiere 27. An NVIDIA card makes reading faster but isn't needed.
+
+Everything goes in `%LOCALAPPDATA%\League Prep`: no admin rights, and any Python or ffmpeg you already have is left alone. The downloads come from
+python.org, PyPI and the ffmpeg builds on GitHub, and each is checked against a fixed checksum. If that step fails, click the gear in the
+panel and then **Install Python and ffmpeg**; you can also point it at your own there.
+
+Windows may warn about the download, because it isn't code-signed. The installer turns on Adobe's `PlayerDebugMode`, because Premiere
+otherwise only loads panels from Adobe's store. `Uninstall.cmd` takes the panel out again. Your saved builds, Python and ffmpeg stay in that folder until you delete it.
 
 **Updates.** The panel looks for a new version when it opens and every 6 hours, and downloads it quietly. When one is ready the gear shows
 a dot: open it and click **Restart to update**, or it installs the next time you open the panel. **Check for updates** looks right away.
-It asks GitHub for the latest version and sends nothing about you or your videos. A git checkout never updates itself.
+It only asks GitHub for the latest version; nothing about you or your videos is sent. A git checkout never updates itself.
 
 ## The panel
 
@@ -67,14 +85,17 @@ The panel stops on "Check the games" only when something looks off (e.g. 12 game
 skip, join, separate or split games. A file with several games also shows where each game sits in it. Change it later with **Games > Change** on a built project.
 
 Files: `scriptcut.py` (builds; `--peek` = quick look, `--build DIR` = saved build with `build.json` for the panel, `plan.json` and
-`import.xml`), `games.py`, `drt.py` (reads a .drt without DaVinci; needs `pip install zstandard`), `script_parse.py`,
+`import.xml`), `games.py`, `drt.py` (reads a .drt without DaVinci), `script_parse.py`,
 `audio_roles.py`, `thumbs.py` (pictures), panel `sc_*` functions in host.jsx. Builds live in `builds/` (not in git).
+`setup.ps1` puts Python and ffmpeg in `runtime/` (not in git).
 Command line: `python scriptcut.py "<folder>" [--script LINK] [--extras]`, or `--files a.mp4 b.mp4 --no-script`; `--help` lists the rest.
 
 Building again in the same project: Premiere reuses footage it already has, so the new timeline shares those clips. The panel then only adds
 markers that are missing and never removes any. Voiceover files already in the Voiceover bin are not imported twice.
 
 ## Command line
+
+From a checkout, with your own Python: `python -m pip install numpy opencv-python zstandard`, and ffmpeg on the PATH.
 
 ```
 python run.py "D:/videos/vod.mp4"                      # all types, 3s pre / 1s post, merge within 4s
@@ -134,4 +155,4 @@ A release: raise both versions in `panel/CSXS/manifest.xml`, commit, run `python
 League Prep isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing
 or managing Riot Games properties. Riot Games and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
 
-© 2026 FSG-2049. All rights reserved.
+© 2026 FSG-2049. All rights reserved. Free to use, also for paid work; the code may not be reused. See [LICENSE](LICENSE).

@@ -19,7 +19,11 @@ mklink /J "%LINK%" "%HOME%\panel" >nul || (echo Couldn't add the panel to Premie
 rem Adobe only loads panels from its own store unless this is on (one switch per CEP version).
 for /l %%v in (9,1,16) do reg add "HKCU\Software\Adobe\CSXS.%%v" /v PlayerDebugMode /t REG_SZ /d 1 /f >nul
 echo.
-echo Installed. Restart Premiere, then open Window ^> Extensions ^> KDA Markers.
-echo It also needs Python and ffmpeg: see the README. The gear in the panel has "Test the setup".
+echo Getting Python and ffmpeg (about 190 MB, only the first time). They stay in League Prep's own folder.
+set "BAD="
+powershell -NoProfile -ExecutionPolicy Bypass -File "%HOME%\setup.ps1" || set "BAD=1"
+echo.
+echo Installed. Restart Premiere, then open Window ^> Extensions ^> League Prep.
+if defined BAD echo Python or ffmpeg is still missing: click the gear in the panel, then "Install Python and ffmpeg".
 echo.
 pause

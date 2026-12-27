@@ -1,0 +1,12 @@
+League Prep
+Copyright (c) 2026 FSG-2049. All rights reserved.
+
+You may download, install and use League Prep for free, including for paid work. The videos and projects you make with it are yours.
+
+You may not copy, change, share, sell or publish League Prep or its source code, in whole or in part, without written permission from
+FSG-2049. This does not limit what GitHub's Terms of Service let you do with a public repository on GitHub, such as viewing and forking it.
+
+The setup downloads Python, NumPy, OpenCV, python-zstandard and FFmpeg from their own projects. Those belong to their authors and come
+under their own licenses. They are not part of League Prep.
+
+League Prep is provided "as is", without warranty of any kind. FSG-2049 is not liable for any damage or loss that comes from using it.

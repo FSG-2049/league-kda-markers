@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<ExtensionManifest Version="7.0" ExtensionBundleId="com.kdamarkers.panel" ExtensionBundleVersion="1.0.0"
-  ExtensionBundleName="KDA Markers" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<ExtensionManifest Version="7.0" ExtensionBundleId="com.kdamarkers.panel" ExtensionBundleVersion="1.1.0"
+  ExtensionBundleName="League Prep" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <ExtensionList>
-    <Extension Id="com.kdamarkers.panel.main" Version="1.0.0" />
+    <Extension Id="com.kdamarkers.panel.main" Version="1.1.0" />
   </ExtensionList>
   <ExecutionEnvironment>
     <HostList>
@@ -27,7 +27,7 @@
         <Lifecycle><AutoVisible>true</AutoVisible></Lifecycle>
         <UI>
           <Type>Panel</Type>
-          <Menu>KDA Markers</Menu>
+          <Menu>League Prep</Menu>
           <Geometry>
             <Size><Height>900</Height><Width>400</Width></Size>
             <MinSize><Height>300</Height><Width>300</Width></MinSize>

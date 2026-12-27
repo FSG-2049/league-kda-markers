@@ -66,6 +66,7 @@ def main():
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")     # the panel reads UTF-8, whatever Windows is set to
     try:
         main()
     except Exception as e:  # report to the panel instead of a silent exit

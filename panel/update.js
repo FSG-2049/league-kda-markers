@@ -2,7 +2,7 @@
    "Check for updates"; download a newer version quietly; swap it in on "Restart to update", or the next time the panel opens.
    Loaded before main.js, which sets it going with startUpdates(). Only the installed copy updates itself: a git checkout never does. */
 var https = require("https"), crypto = require("crypto");
-var HOME = "https://github.com/FSG-2049/league-kda-markers", FEED = "https://api.github.com/repos/FSG-2049/league-kda-markers/releases/latest";
+var HOME = "https://github.com/FSG-2049/league-prep", FEED = "https://api.github.com/repos/FSG-2049/league-prep/releases/latest";
 var UPD = { state: "idle" };                               // idle | checking | none | downloading | ready | error | source
 var VERSION = "", updRoot = "", updDir = "", updTell = function () {}, updBusy = function () { return false; };
 

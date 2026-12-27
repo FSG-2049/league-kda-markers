@@ -1,4 +1,4 @@
-// Premiere-side (ExtendScript) half of the KDA Markers panel.
+// Premiere-side (ExtendScript) half of the League Prep panel.
 // Every function returns a plain string; errors come back as "ERR: ...".
 // Markers this panel creates carry TAG at the start of their comment, and only those are ever removed.
 

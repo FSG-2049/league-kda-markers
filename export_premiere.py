@@ -66,7 +66,7 @@ def main():
                 + (f"<sourcetrack><mediatype>audio</mediatype><trackindex>1</trackindex></sourcetrack>" if kind == "a" else "")
                 + "</clipitem>")
     xml = ('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE xmeml>\n<xmeml version="4"><sequence id="seq-1">'
-           f"<name>{escape(name)} - KDA markers</name><duration>{total}</duration>{rate}"
+           f"<name>{escape(name)} - League Prep markers</name><duration>{total}</duration>{rate}"
            f"{''.join(markers)}<media><video><format><samplecharacteristics><width>{w}</width><height>{h}</height>"
            f"{rate}</samplecharacteristics></format><track>{clip('v1', 'v', fileel)}</track></video>"
            f"<audio><track>{clip('a1', 'a', '<file id=\"file-1\"/>')}</track></audio></media></sequence></xmeml>\n")

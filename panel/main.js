@@ -2,7 +2,6 @@
    Python does the work (scan.py, scriptcut.py, thumbs.py), host.jsx talks to Premiere, this file is the screen.
    Screens: Cuts (every cut, click = playhead goes there), Build (new build, saved builds, a built project), Log. */
 var fs = require("fs"), path = require("path"), cp = require("child_process");
-var PYTHON = fs.existsSync("C:\\Python313\\python.exe") ? "C:\\Python313\\python.exe" : "python";   // until Settings says otherwise
 
 var extPath = decodeURI(window.__adobe_cep__.getSystemPath("extension").replace(/^file:\/{2,3}/, ""));
 var REPO = path.dirname(fs.realpathSync(extPath));        // panel/ is a junction into the repo
@@ -168,14 +167,40 @@ function kindTiles(state, counts, colors, fn) {
 }
 
 // ---------- Python ----------
+// setup.ps1 puts a private Python and ffmpeg in runtime/. Used unless Settings names others.
+function own(f, others) { var p = path.join(REPO, "runtime", f); return fs.existsSync(p) ? p : others; }
+function ownPython() { return own("python\\python.exe", fs.existsSync("C:\\Python313\\python.exe") ? "C:\\Python313\\python.exe" : "python"); }
+function ownFfmpeg() { return path.dirname(own("ffmpeg\\ffmpeg.exe", "C:\\ffmpeg\\ffmpeg.exe")); }
+function unready() { return !load("py", "") && ownPython() === "python" || !fs.existsSync(path.join(load("ffdir", ownFfmpeg()), "ffmpeg.exe")); }
+var SETUP = { busy: false, line: "" };
+function runSetup() {
+  if (SETUP.busy || run || N.busy) return;
+  var last = "", buf = "", done = false, tell = function (busy, line) { SETUP = { busy: busy, line: line }; setupMoved(); };
+  tell(true, "Starting\u2026"); log("setup started");
+  var p = cp.spawn(path.join(process.env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe"),
+    ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(REPO, "setup.ps1"), "-Quiet"], { cwd: REPO, windowsHide: true });
+  var end = function (bad) { if (done) return; done = true; log("setup: " + (bad || "ready"));
+    if (!bad) { save("py", ""); save("ffdir", ""); }       // use the new ones
+    tell(false, bad ? "That didn't work: " + bad + "." : "Python and ffmpeg are ready."); if (S.view === "settings" || S.view === "build" && !typing()) draw(); };
+  p.stdout.setEncoding("utf8");
+  p.stdout.on("data", function (d) { buf += d; var l = buf.split(/\r?\n/); buf = l.pop(); l.filter(Boolean).forEach(function (x) { last = x; if (x.indexOf("ERROR ")) tell(true, x + "\u2026"); }); });
+  p.stderr.on("data", function (d) { log("setup: " + d); });
+  p.on("error", function (e) { end(e.message); });
+  p.on("close", function (code) { end(code ? last.replace(/^ERROR /, "").replace(/\.$/, "") || "the technical log has the details" : ""); });
+}
+function setupBox() {
+  return h("div", { id: "setup" }, h("div.row", { style: { flexWrap: "wrap" } }, h("button.btn", { "data-k": "setup", disabled: SETUP.busy || !!run || N.busy, onclick: runSetup }, "Install Python and ffmpeg"), h("span.dim", null, SETUP.busy || SETUP.line ? "" : "About 190 MB, just for this panel")),
+    SETUP.line ? h("p.soft", { role: "status", style: { marginTop: "6px" } }, SETUP.line) : null);
+}
+function setupMoved() { var a = document.getElementById("setup"); if (a) keepFocus(function () { a.replaceWith(setupBox()); }); }
 function pyEnv() {
-  var env = Object.assign({}, process.env), ff = load("ffdir", "C:\\ffmpeg").trim();
+  var env = Object.assign({}, process.env), ff = load("ffdir", ownFfmpeg()).trim();
   if (ff) { env.KDA_FFMPEG = path.join(ff, "ffmpeg.exe"); env.KDA_FFPROBE = path.join(ff, "ffprobe.exe"); }
   env.PYTHONIOENCODING = "utf-8";
   return env;
 }
 function py(args, onLine, cb) {                            // cb(error text or null)
-  var exe = load("py", PYTHON);
+  var exe = load("py", ownPython());
   log("spawn " + exe + " " + JSON.stringify(args));
   var p = cp.spawn(exe, ["-u"].concat(args), { cwd: REPO, env: pyEnv(), windowsHide: true }), buf = "", err = null, se = "", ended = false;
   var end = function (e) { if (!ended) { ended = true; cb(e); } };
@@ -282,7 +307,8 @@ function drawBuild(v) {
   var per = Math.max(2, Math.floor((window.innerHeight - 640) / 134)), last = Math.max(0, Math.ceil(builds.length / per) - 1);
   S.page = Math.min(S.page, last);
   var col = page(v, h("div.part.new", null, h("div.row.top32", null, h("h1.grow", null, "New build"), N.peek ? [btn("Folder", pickFolder, ".small"), btn("Selected clips", pickSelected, ".small")] : null),
-      N.error ? h("div.notice", null, h("p", null, N.error)) : null, S.msg ? h("p.soft", null, S.msg) : null, newCard()),
+      N.error ? h("div.notice", null, h("p", null, N.error)) : null, S.msg ? h("p.soft", null, S.msg) : null,
+      unready() || SETUP.busy ? h("div.part", { style: { gap: "8px" } }, h("div.notice", null, h("strong", null, "One thing first"), h("p", null, "This panel needs Python and ffmpeg to read your videos.")), setupBox()) : null, newCard()),
     builds.length ? h("div.part.old", null, h("div.row.top32", null, h("h2.grow", { style: { fontSize: "20px" } }, "Saved builds"), last ? [
         h("button.btn.icon", { "data-k": "newer", disabled: !S.page, "aria-label": "Newer builds", onclick: function () { S.page--; draw(); } }, icon(LEFT)),
         h("span.dim", { style: { minWidth: "44px", textAlign: "center" } }, (S.page + 1) + " of " + (last + 1)),
@@ -698,14 +724,14 @@ function updateMoved() {                                   // only the parts tha
 }
 function drawSettings(v) {
   var out = h("p.soft", { style: { whiteSpace: "pre-wrap" } }), field = function (id, label, def) { return h("div.field", null, h("label", { htmlFor: id }, label), h("input", { type: "text", id: id, value: load(id, def), onchange: function () { save(id, this.value.trim()); } })); };
-  page(v, h("h1", null, "Settings"), settingsRow(), h("div.rule"), h("div", null, h("h2", null, "Setup"), h("p.dim", null, "Only needed if a build won\u2019t start")), field("py", "Python", PYTHON), field("ffdir", "ffmpeg folder", "C:\\ffmpeg"),
+  page(v, h("h1", null, "Settings"), settingsRow(), h("div.rule"), h("div", null, h("h2", null, "Setup"), h("p.dim", null, "Only needed if a build won\u2019t start")), field("py", "Python", ownPython()), field("ffdir", "ffmpeg folder", ownFfmpeg()),
     h("div.row", null, btn("Test the setup", function () {
       out.textContent = "Testing…";
-      cp.execFile(load("py", PYTHON), ["-c", "import cv2, numpy, zstandard; print('ok')"], { cwd: REPO }, function (e, so, se) {
-        var ff = path.join(load("ffdir", "C:\\ffmpeg"), "ffmpeg.exe");
+      cp.execFile(load("py", ownPython()), ["-c", "import cv2, numpy, zstandard; print('ok')"], { cwd: REPO }, function (e, so, se) {
+        var ff = path.join(load("ffdir", ownFfmpeg()), "ffmpeg.exe");
         host("sc_project").then(function (r) { out.textContent = [e ? "Python: not working. " + String(se || e.message).split("\n").slice(-2).join(" ") : "Python: working", "ffmpeg: " + (fs.existsSync(ff) ? "found" : "not found at " + ff), "Premiere: " + (r.indexOf("OK") === 0 ? "connected" : r)].join("\n"); });
       });
-    })), out, h("div.rule"), aboutBox());
+    })), out, setupBox(), h("div.rule"), aboutBox());
 }
 
 window.addEventListener("keydown", function (e) {
@@ -715,7 +741,7 @@ window.addEventListener("keydown", function (e) {
   var on = document.querySelector(".item.on"); if (on) on.focus({ preventScroll: true });
 });
 window.addEventListener("resize", function () { if (S.view === "build" && !typing()) draw(); });
-if (!startUpdates(REPO, updateMoved, function () { return !!run || N.busy; })) {
+if (!startUpdates(REPO, updateMoved, function () { return !!run || N.busy || SETUP.busy; })) {
 readBuilds();
 if (["cuts", "build", "built", "log"].indexOf(S.view) < 0) S.view = "build";
 draw();

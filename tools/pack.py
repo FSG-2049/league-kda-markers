@@ -5,7 +5,7 @@ import os, re, subprocess, sys, zipfile
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ver = re.search(r'ExtensionBundleVersion="([\d.]+)"', open(os.path.join(REPO, "panel/CSXS/manifest.xml"), encoding="utf-8").read()).group(1)
 files = subprocess.run(["git", "ls-files"], cwd=REPO, capture_output=True, text=True, check=True).stdout.split("\n")
-app = [f for f in files if f.startswith("panel/") or ("/" not in f and f.endswith((".py", ".npy", ".npz", ".md")))]
+app = [f for f in files if f.startswith("panel/") or ("/" not in f and (f == "LICENSE" or f.endswith((".py", ".npy", ".npz", ".md", ".ps1"))))]
 for f in files:
     if f and re.search(rb"[A-Za-z]:[\\/]+Users[\\/]|@gmail\.", open(os.path.join(REPO, f), "rb").read()) and f != "tools/pack.py":
         sys.exit(f"{f} has a personal path or address in it")
