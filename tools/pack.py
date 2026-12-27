@@ -1,0 +1,19 @@
+"""Builds dist/League-Prep-<version>.zip, the download and update file for a GitHub release (tag v<version>).
+The version is ExtensionBundleVersion in panel/CSXS/manifest.xml. Only files that are in git go in."""
+import os, re, subprocess, sys, zipfile
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ver = re.search(r'ExtensionBundleVersion="([\d.]+)"', open(os.path.join(REPO, "panel/CSXS/manifest.xml"), encoding="utf-8").read()).group(1)
+files = subprocess.run(["git", "ls-files"], cwd=REPO, capture_output=True, text=True, check=True).stdout.split("\n")
+app = [f for f in files if f.startswith("panel/") or ("/" not in f and f.endswith((".py", ".npy", ".npz", ".md")))]
+for f in files:
+    if f and re.search(rb"[A-Za-z]:[\\/]+Users[\\/]|@gmail\.", open(os.path.join(REPO, f), "rb").read()) and f != "tools/pack.py":
+        sys.exit(f"{f} has a personal path or address in it")
+os.makedirs(os.path.join(REPO, "dist"), exist_ok=True)
+out = os.path.join(REPO, "dist", f"League-Prep-{ver}.zip")
+with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+    for f in app:
+        z.write(os.path.join(REPO, f), "app/" + f)
+    for f in ("Install.cmd", "Uninstall.cmd"):
+        z.write(os.path.join(REPO, "installer", f), f)
+print(out, len(app), "files", os.path.getsize(out), "bytes")

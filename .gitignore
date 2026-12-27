@@ -1,0 +1,7 @@
+work/
+out/
+__pycache__/
+panel_log.txt
+builds/
+dist/
+_update/
