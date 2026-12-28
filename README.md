@@ -2,7 +2,7 @@
 
 <p align="center">A Premiere Pro panel that finds every kill, death and assist in your League of Legends recordings<br>and gives you a timeline that is already cut and colored.</p>
 
-<p align="center"><a href="https://github.com/FSG-2049/league-prep/releases/latest"><img src="docs/images/download.png" height="48" alt="Download for Windows"></a></p>
+<p align="center"><a href="https://github.com/FSGLoL/league-prep/releases/latest"><img src="docs/images/download.png" height="48" alt="Download for Windows"></a></p>
 
 <p align="center"><img src="docs/images/cuts-wide.png" width="860" alt="The Cuts tab: a big picture of the chosen cut, a color bar of the whole game, and a list of every cut with its picture, kind and time"></p>
 
@@ -16,7 +16,7 @@ A 3.5 hour Arena recording takes about a minute with an NVIDIA card. Your videos
 
 <p align="center"><img src="docs/images/install.png" width="860" alt="1. Unzip the download. 2. Run Install.cmd, which gets Python, ffmpeg and League Prep. 3. Restart Premiere and open Window, Extensions, League Prep."></p>
 
-[**Get the latest version**](https://github.com/FSG-2049/league-prep/releases/latest) (`League-Prep-<version>.zip`). You need 64-bit Windows 10 or 11 and Premiere Pro 2022 or newer.
+[**Get the latest version**](https://github.com/FSGLoL/league-prep/releases/latest) (`League-Prep-<version>.zip`). You need 64-bit Windows 10 or 11 and Premiere Pro 2022 or newer.
 
 <details>
 <summary><b>What the installer does, and how to remove it</b></summary>
@@ -96,10 +96,10 @@ The panel only asks GitHub for the latest version; nothing about you or your vid
 | A game that's shrunk or moved on screen | A game that isn't 16:9 |
 | Videos in other sizes than 1080p | A game drawn smaller than 45% of the video height |
 
-**More:** [details, command line and how the reading works](docs/details.md) · [report a problem](https://github.com/FSG-2049/league-prep/issues)
+**More:** [details, command line and how the reading works](docs/details.md) · [report a problem](https://github.com/FSGLoL/league-prep/issues)
 
 ---
 
 <sub>League Prep isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</sub>
 
-<sub>© 2026 FSG-2049. All rights reserved. Free to use, also for paid work; the code may not be reused. See the [license](LICENSE).</sub>
+<sub>© 2026 FSGLoL. All rights reserved. Free to use, also for paid work; the code may not be reused. See the [license](LICENSE).</sub>
