@@ -40,12 +40,12 @@ A 3.5 hour Arena recording takes about a minute with an NVIDIA card. Your videos
 <tr valign="top">
 <td><img src="docs/images/build.png" width="270" alt="The Build tab: choose a folder or use the selected clips, with saved builds below"></td>
 <td><img src="docs/images/cuts.png" width="270" alt="The Cuts tab: the chosen cut with its picture, and the list of cuts"></td>
-<td><img src="docs/images/log.png" width="270" alt="The Log tab: how many cuts of each kind, and which ones need a look"></td>
+<td><img src="docs/images/log.png" width="270" alt="The Log tab: how many cuts of each kind, and whether anything needs a look"></td>
 </tr>
 <tr valign="top">
 <td>Pick a folder, or select videos in Premiere. Every build is saved, and building again never touches the old timeline.</td>
 <td>Click a cut, or use the <kbd>↑</kbd> <kbd>↓</kbd> keys, and Premiere's playhead jumps there.</td>
-<td>What needs a look, with a link to each cut.</td>
+<td>What was found. If something needs a look, it says so here, with a link to the cut.</td>
 </tr>
 </table>
 
@@ -58,7 +58,7 @@ Rather keep your own timeline? Choose **Only add markers**.
 
 ### The colors
 
-<p align="center"><img src="docs/images/colors.png" width="860" alt="Kill green, death pink, assist blue, mixed fight orange, no K/D/A yellow, red marker red. Red always wins."></p>
+<p align="center"><img src="docs/images/colors.png" width="860" alt="Kill green, death pink, assist blue, mixed fight orange."></p>
 
 They're Premiere's own label colors. Change them, and how long the cuts are, under **Colors and timing**:
 
@@ -68,25 +68,22 @@ They're Premiere's own label colors. Change them, and how long the cuts are, und
 
 ## Where it cuts
 
-<p align="center"><img src="docs/images/cut.png" width="860" alt="With a script: from 5 seconds before the DaVinci marker until 1 second after the kill, looking up to 15 seconds ahead. Without a script: from 3 seconds before the kill to 1 second after it. Fights close together become one cut."></p>
+<p align="center"><img src="docs/images/cut.png" width="860" alt="A cut runs from 3 seconds before the kill to 1 second after it. A kill and a death close together become one cut."></p>
 
-A death or an assist works the same way as a kill.
-
-**Working from a script?** Put the creator's DaVinci timeline (`.drt`) in the folder with the videos and paste the Google Doc link.
-League Prep cuts what the script asks for and tells you what doesn't match. It can also cut the fights the script skips, in their own colors.
+A death or an assist works the same way as a kill. Want longer cuts? Change the seconds under **Colors and timing**.
 
 ## One file or many
 
 <p align="center"><img src="docs/images/games.png" width="860" alt="One file per game, many games in one file, or one game over two files all work. A new game starts when the score or the game clock goes back to zero."></p>
 
-If something looks off, such as 12 games in the script but 11 in the videos, it asks you before it builds.
+If it isn't sure, such as when a video might be the rest of the game before it, it asks you first. You can also skip, join or split games yourself.
 Afterwards every game has its own row:
 
 <p align="center"><img src="docs/images/built.png" width="300" alt="A finished build: one row per game with its cuts in color, and how many kills, deaths and assists were found"></p>
 
 ## Updates
 
-<p align="center"><img src="docs/images/update.png" width="400" alt="League Prep 1.1.0. Version 1.2.0 is ready. Restart to update."></p>
+<p align="center"><img src="docs/images/update.png" width="400" alt="League Prep 1.2.0. Version 1.3.0 is ready. Restart to update."></p>
 
 New versions download by themselves. When the gear shows a dot, open it and click **Restart to update**.
 The panel only asks GitHub for the latest version; nothing about you or your videos is sent.

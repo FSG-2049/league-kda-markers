@@ -11,6 +11,7 @@ $files = @(
   @('Python 3.13', 11, 'https://www.python.org/ftp/python/3.13.13/python-3.13.13-embed-amd64.zip', '8766a8775746235e23cf5aee5027ab1060bb981d93110577adcf3508aa0cbd55'),
   @('numpy', 13, 'https://files.pythonhosted.org/packages/45/74/bb9161943fb65caf24e4bb04c788f5c7815e6cb78ac595e7f46781033c82/numpy-2.5.5-cp313-cp313-win_amd64.whl', 'e0608d1585557b68dcb6a70a41654f7536567960afad79d91752d2863b242b68'),
   @('OpenCV', 45, 'https://files.pythonhosted.org/packages/b8/88/763b967f7efd7226b82c9fae16d560cba049b1f0c036647e65c610fd636e/opencv_python_headless-5.0.0.93-cp37-abi3-win_amd64.whl', '829717b6a95554f273e49e357cee3b3a2a26b6f4842fbc1bed2b45bdd8f87e0e'),
+  # not used by League Prep itself; add-ons use it
   @('zstandard', 1, 'https://files.pythonhosted.org/packages/54/b8/28fe13779bc242a9b34a3014eb46c4d5ff475ca2c68dcf9e1959f4b60693/zstandard-0.26.0-cp313-cp313-win_amd64.whl', '48e60b83d172f2f47223d906937d8a82e59c03cee79edea749e2cd90cb679f9d'),
   @('ffmpeg 9.1', 120, 'https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip', 'b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd')
 )

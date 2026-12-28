@@ -22,7 +22,7 @@ def test_one_file_per_game():
 
 
 def test_many_games_in_one_file():
-    games, asks, _ = find_games([clip(1, 9000, [g(2700, 4200), g(5400, 6900), g(7600, 8900)])], script_games=3)
+    games, asks, _ = find_games([clip(1, 9000, [g(2700, 4200), g(5400, 6900), g(7600, 8900)])], expected=(3, "There should be {} games, but I found {}."))
     p = [x["parts"][0] for x in games]
     assert len(games) == 3 and not asks
     assert p[0]["a"] == 0 and p[0]["b"] == p[1]["a"] == 5400 and p[2]["b"] == 9000
@@ -44,11 +44,11 @@ def test_game_split_over_two_files_is_joined():
     assert len(find_games([a, b, c], edits=dict(apart=["2:1"]))[0]) == 3
 
 
-def test_script_mismatch_asks_and_edits_win():
+def test_count_mismatch_asks_and_edits_win():
     clips = [clip(1, 9000, [g(100, 2000), g(2500, 4200), g(5000, 8900)])]
-    games, asks, _ = find_games(clips, script_games=2)
+    games, asks, _ = find_games(clips, expected=(2, "There should be {} games, but I found {}."))
     assert len(games) == 3 and "2 games" in asks[0]
-    games, asks, gone = find_games(clips, script_games=2, edits=dict(skip=["1:1"]))
+    games, asks, gone = find_games(clips, expected=(2, "There should be {} games, but I found {}."), edits=dict(skip=["1:1"]))
     assert gone[0]["key"] == "1:1"
     assert [x["keys"] for x in games] == [["1:2"], ["1:3"]] and not asks
     assert len(find_games(clips, edits=dict(split=[[1, 6000]]))[0]) == 4

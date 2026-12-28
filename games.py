@@ -1,6 +1,6 @@
 """Footage -> a list of GAMES, however the creator saved it.
 
-One file per game, many games in one recording, one recording cut into several clips in DaVinci, or one game split over
+One file per game, many games in one recording, one recording cut into several clips, or one game split over
 two files (crash) all come out the same: games in order, each made of one or more parts of a clip. The rest of the tool
 only works with games, never with "file 3 = game 3".
 
@@ -38,13 +38,14 @@ def continues(prev, cur):
     return "yes" if sum(d) <= 6 else "maybe"
 
 
-def find_games(clips, script_games=None, edits=None):
+def find_games(clips, expected=None, edits=None):
     """-> (games, asks, skipped rows). edits = {"skip": [key], "join": [key], "apart": [key], "split": [[clip index, seconds]]}
-    asks = plain sentences about anything that needs a look before cutting."""
-    edits = edits or {}
+    asks = plain sentences about anything that needs a look before cutting.
+    expected = (how many games there should be, what to say when there are more or fewer)"""
+    edits, want = edits or {}, expected[0] if expected else None
     skip, join, apart = (set(edits.get(k, [])) for k in ("skip", "join", "apart"))
     splits = edits.get("split", [])
-    one_each = script_games == len(clips) and not edits     # as many clips as the script has games: nothing to work out
+    one_each = want == len(clips) and not edits     # as many clips as there should be games: nothing to work out
     asks, found, skipped = [], [], []
     for c in clips:
         gs = _in_clip(c)
@@ -90,6 +91,6 @@ def find_games(clips, script_games=None, edits=None):
             games.append(dict(index=len(games) + 1, keys=[g["key"]], parts=[part], checks=[g["check"]],
                               nohud=g["nohud"], midway=(g["first_clock"] or 0) > 120 and g["whole"]))
         prev = g
-    if script_games and not one_each and script_games != len(games) and not edits:
-        asks.insert(0, f"The script has {script_games} games, but I found {len(games)}.")
+    if want and not one_each and want != len(games) and not edits:
+        asks.insert(0, expected[1].format(want, len(games)))
     return games, asks, skipped

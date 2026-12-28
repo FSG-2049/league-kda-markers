@@ -9,6 +9,12 @@ app = [f for f in files if f.startswith("panel/") or ("/" not in f and (f == "LI
 for f in files:
     if f and re.search(rb"[A-Za-z]:[\\/]+Users[\\/]|@gmail\.", open(os.path.join(REPO, f), "rb").read()) and f != "tools/pack.py":
         sys.exit(f"{f} has a personal path or address in it")
+INHOUSE = rb"(?i)davinci|\.drt\b|script_parse|voice-?over|google doc|red marker|with a script"      # belongs to a private add-on, not in here
+for f in files:
+    if f and f != "tools/pack.py" and re.search(INHOUSE, open(os.path.join(REPO, f), "rb").read()):
+        sys.exit(f"{f} mentions something from the private add-on")
+if any(f.startswith("addon/") for f in files):
+    sys.exit("the add-on is in git")
 os.makedirs(os.path.join(REPO, "dist"), exist_ok=True)
 out = os.path.join(REPO, "dist", f"League-Prep-{ver}.zip")
 with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:

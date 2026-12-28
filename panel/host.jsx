@@ -109,7 +109,7 @@ function kda_selftest(nodeId) {
 }
 
 
-// ---- Script Cut (scriptcut.py builds the XML + plan; these functions put it into the project) ----
+// ---- Cutting (scriptcut.py builds the XML + plan; these functions put it into the project) ----
 // Data comes in URI-encoded, one record per line, fields separated by tabs (ExtendScript has no reliable JSON).
 
 function sc_norm(p) { return String(p).replace(/\\/g, "/").toLowerCase(); }
@@ -135,20 +135,20 @@ function sc_walk(root, fn) {
     }
 }
 
-// Imports the XML into a temporary bin, then sorts what it created into Games / DaVinci / Sequences.
-// Returns "OK <cut sequence nodeId>\t<davinci sequence nodeId>\t<games moved>".
-function sc_import(xmlPath, cutName, dvName, gamesBin) {
+// Imports the XML into a temporary bin, then sorts what it created into Games / Sequences (a second sequence into otherBin).
+// Returns "OK <cut sequence nodeId>\t<second sequence nodeId>\t<games moved>".
+function sc_import(xmlPath, cutName, gamesBin, otherName, otherBin) {
     try {
         if (sc_byName(cutName)) return "ERR: \"" + cutName + "\" is already in this project";
         var root = app.project.rootItem;
         var bGames = sc_bin(root, gamesBin), bSeq = sc_bin(root, "Sequences");
-        var bDV = dvName ? sc_bin(root, "DaVinci") : null;
+        var bOther = otherName ? sc_bin(root, otherBin) : null;
         var tmpName = "_scriptcut_import";
         var tmp = sc_bin(root, tmpName);
         if (!app.project.importFiles([xmlPath], true, tmp, false)) return "ERR: Premiere refused to import " + xmlPath;
         var items = [];
         sc_walk(tmp, function (c) { items.push(c); });
-        var cutId = "", dvId = "", games = 0;
+        var cutId = "", otherId = "", games = 0;
         for (var i = 0; i < items.length; i++) {
             var it = items[i];
             if (it.type === ProjectItemType.BIN) continue;
@@ -156,7 +156,7 @@ function sc_import(xmlPath, cutName, dvName, gamesBin) {
             try { isSeq = it.isSequence(); } catch (e0) {}
             if (isSeq) {
                 if (it.name === cutName) { it.moveBin(bSeq); cutId = it.nodeId; }
-                else if (bDV && it.name === dvName) { it.moveBin(bDV); dvId = it.nodeId; }
+                else if (bOther && it.name === otherName) { it.moveBin(bOther); otherId = it.nodeId; }
                 else it.moveBin(bSeq);
             } else {
                 it.moveBin(bGames); games++;
@@ -168,67 +168,7 @@ function sc_import(xmlPath, cutName, dvName, gamesBin) {
         for (var b = bins.length - 1; b >= 0; b--) if (bins[b].children.numItems === 0) bins[b].deleteBin();
         if (tmp.children.numItems === 0) tmp.deleteBin();
         if (bGames.children.numItems === 0) bGames.deleteBin();   // all footage was already in the project
-        return "OK " + cutId + "\t" + dvId + "\t" + games;
-    } catch (e) { return "ERR: " + e; }
-}
-
-// Clip markers on every project item whose media is mediaPath. lines: "t\tname\tcomment\tcolorIndex"
-// Clip markers on the footage. lines: "t\tdur\tname\tcomment\tcolorIndex\ttag"; tags: "|"-separated,
-// markers whose comment starts with one of them are replaced (other markers are never touched).
-function sc_clipmarkers(mediaPath, data, tags, gamesBin) {
-    try {
-        var want = sc_norm(mediaPath), added = 0, removed = 0, tl = tags.split("|");
-        var lines = decodeURIComponent(data).split("\n"), own = [], all = [], bin = null, r = app.project.rootItem.children;
-        for (var b = 0; b < r.numItems; b++) if (r[b].type === ProjectItemType.BIN && r[b].name === gamesBin) bin = r[b];
-        function collect(root, list) {
-            sc_walk(root, function (pi) {
-                if (pi.type !== ProjectItemType.CLIP) return;
-                var p = "";
-                try { p = pi.getMediaPath(); } catch (e0) {}
-                if (p && sc_norm(p) === want) list.push(pi);
-            });
-        }
-        if (bin) collect(bin, own);
-        // Premiere reuses footage that is already in the project. Then an earlier build shares these clips:
-        // remove nothing, only add the markers that are missing.
-        var shared = own.length === 0;
-        if (shared) { collect(app.project.rootItem, all); own = all; }
-        if (!own.length) return "ERR: no project item uses " + mediaPath;
-        for (var n = 0; n < own.length; n++) {
-            var markers = own[n].getMarkers(), m = markers.getFirstMarker(), del = [], have = {};
-            while (m) {
-                have[m.start.seconds.toFixed(1) + m.name + m.comments] = 1;
-                for (var k = 0; k < tl.length; k++) if (m.comments && m.comments.indexOf(tl[k]) === 0) { del.push(m); break; }
-                m = markers.getNextMarker(m);
-            }
-            if (!shared) for (var d = 0; d < del.length; d++) { markers.deleteMarker(del[d]); removed++; }
-            for (var i = 0; i < lines.length; i++) {
-                if (!lines[i]) continue;
-                var f = lines[i].split("\t"), t = parseFloat(f[0]), dur = parseFloat(f[1]) || 0, text = f[5] + " " + f[3];
-                if (shared && (have[t.toFixed(1) + f[2] + text] || have[(t - 0.05).toFixed(1) + f[2] + text] || have[(t + 0.05).toFixed(1) + f[2] + text])) continue;
-                var mk = markers.createMarker(t);
-                mk.name = f[2];
-                mk.comments = text;
-                if (dur > 0) mk.end = t + dur;
-                try { mk.setColorByIndex(parseInt(f[4], 10)); } catch (ce) {}
-                added++;
-            }
-        }
-        return "OK items=" + own.length + " removed=" + removed + " added=" + added + (shared ? " (shared footage)" : "");
-    } catch (e) { return "ERR: " + e; }
-}
-
-// Imports audio files into the Voiceover bin, skipping ones already there. data: one path per line.
-// Same file reached over two paths (one folder can be a link to the other) counts as the same: compare project\\folder\\file.
-function sc_tail(p) { return sc_norm(p).split(/[\\\/]/).slice(-3).join("/"); }
-function sc_vo(data) {
-    try {
-        var bin = sc_bin(app.project.rootItem, "Voiceover"), have = {}, todo = [];
-        sc_walk(bin, function (pi) { try { have[sc_tail(pi.getMediaPath())] = 1; } catch (e0) {} });
-        var lines = decodeURIComponent(data).split("\n");
-        for (var i = 0; i < lines.length; i++) if (lines[i] && !have[sc_tail(lines[i])]) todo.push(lines[i]);
-        if (todo.length) app.project.importFiles(todo, true, bin, false);
-        return "OK imported=" + todo.length + " already=" + (lines.length - todo.length);
+        return "OK " + cutId + "\t" + otherId + "\t" + games;
     } catch (e) { return "ERR: " + e; }
 }
 

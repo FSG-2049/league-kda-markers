@@ -3,7 +3,7 @@
 Everything the [front page](../README.md) leaves out.
 
 - [The panel](#the-panel)
-- [With a script](#with-a-script-needs-the-creators-davinci-timeline) and [without one](#without-a-script)
+- [What it makes](#what-it-makes)
 - [Files and games](#one-file-per-game-or-many-games-in-one-file)
 - [Command line](#command-line)
 - [How the reading works](#how-the-reading-works)
@@ -11,10 +11,10 @@ Everything the [front page](../README.md) leaves out.
 
 ## The panel
 
-- **Build**: pick a project folder (or select videos in Premiere), paste the script link, Build. Every build is kept
-  under "Saved builds" with its date, script and settings. Building again makes a new timeline (`... Script Cut 2`);
+- **Build**: pick a project folder (or select videos in Premiere), choose what to find, Build. Every build is kept
+  under "Saved builds" with its date and settings. Building again makes a new timeline (`... KDA Cut 2`);
   the old one is never touched.
-- **Cuts**: every cut of the open build with a picture and its script line. A click moves Premiere's playhead there
+- **Cuts**: every cut of the open build with a picture and the score after it. A click moves Premiere's playhead there
   (the project has to be open). The up and down arrow keys move through the cuts while the panel has the keyboard; the panel asks Premiere
   for those two keys only on this tab.
 - **Log**: what needs a look, one line per problem, with a link to the cut or game. If a build fails it says so here, with Try again. **Copy report**; **Technical log** = `panel_log.txt`.
@@ -22,49 +22,36 @@ Everything the [front page](../README.md) leaves out.
 The gear holds the Python and ffmpeg paths and a setup test. "Colors and timing" (in the gear and at the bottom of Build) holds the label per kind and the seconds.
 CEP is Adobe's legacy panel system; still shipped in Premiere 27, may need a UXP port later.
 
-## With a script (needs the creator's DaVinci timeline)
+## What it makes
 
-- **Project folder**: the `.drt`, the videos and (later) the VO folder (subfolder with over 50 audio/video files).
-- **Script**: Google Doc link shared "anyone with the link", or a `*Script*.txt` in the folder. The panel says so when
-  the script asks for cuts the timeline doesn't have (usually the wrong script).
-- **Cut the extra fights too**: also cuts every kill, death and assist the script skips, with their own label colors.
+Pick kills / deaths / assists, then one of these:
 
-Result in the open project:
-- bins **Games** (videos with clip markers: the DaVinci markers in their DaVinci colours, plus the script's editor notes
-  in yellow), **Voiceover**, **DaVinci** (`<name> - DaVinci`: the creator's timeline as-is), **Sequences** (`<name> - Script Cut`).
-- Script Cut: every video in order with a 30 s gap (setting), nothing removed, razored at each cut and labelled
-  kill / death / assist / mixed / no K/D/A / red. **Red always wins**, whether it is red in the script or in DaVinci.
-- No sequence markers: every marker is a clip marker, so it moves with the footage.
+**Cut a new timeline** puts this in the open project:
+- bins **Games** (the videos) and **Sequences** (`<name> - KDA Cut`).
+- The timeline has every video in order with a 30 s gap (setting), nothing removed, razored at each cut and labelled kill / death / assist / mixed.
 - Audio on every video: A1 full mix, A2 mic, A3 game, A4+ the rest (`audio_roles.py` works it out per file).
 
-Cut rule: a piece runs from 5 s before the marker to the first K/D/A change within 15 s after it (+1 s);
-no change -> marker + 10 s. Cut numbers = order of the game's non-red markers in time (DaVinci's
-"Marker N" names are ignored); red markers are Red 1, Red 2; Victory/Defeat = the last marker.
+**Only add markers** puts clip markers starting with `[KDA]` on the videos, so they move with the footage. "Remove markers" on the saved build deletes only those.
 
-## Without a script
-
-Pick kills / deaths / assists, then **Cut a new timeline** (`<name> - KDA Cut`) or **Only add markers** (clip markers starting
-with `[KDA]`; "Remove markers" on the saved build deletes only those). DaVinci markers are still cut if there is a `.drt`.
+Cut rule: a piece runs from 3 s before the kill, death or assist to 1 s after it. Closer together than 4 s is one cut.
 
 ## One file per game, or many games in one file
 
 `games.py` turns the footage into a list of games: a new game starts when the score or the game clock goes back to zero, and
-a game that runs over two files is joined. The script's "Game 3" is the third game, whatever file it is in.
-The panel stops on "Check the games" only when something looks off (e.g. 12 games in the script, 11 found); there you can
+a game that runs over two files is joined.
+The panel stops on "Check the games" only when it isn't sure (e.g. a video might be the rest of the game before it); there you can
 skip, join, separate or split games. A file with several games also shows where each game sits in it. Change it later with **Games > Change** on a built project.
 
 Files: `scriptcut.py` (builds; `--peek` = quick look, `--build DIR` = saved build with `build.json` for the panel, `plan.json` and
-`import.xml`), `games.py`, `drt.py` (reads a .drt without DaVinci), `script_parse.py`,
-`audio_roles.py`, `thumbs.py` (pictures), panel `sc_*` functions in host.jsx. Builds live in `builds/` (not in git).
+`import.xml`), `games.py`, `audio_roles.py`, `thumbs.py` (pictures), panel `sc_*` functions in host.jsx. Builds live in `builds/` (not in git).
 `setup.ps1` puts Python and ffmpeg in `runtime/` (not in git).
-Command line: `python scriptcut.py "<folder>" [--script LINK] [--extras]`, or `--files a.mp4 b.mp4 --no-script`; `--help` lists the rest.
+Command line: `python scriptcut.py "<folder>"`, or `--files a.mp4 b.mp4`; `--help` lists the rest.
 
-Building again in the same project: Premiere reuses footage it already has, so the new timeline shares those clips. The panel then only adds
-markers that are missing and never removes any. Voiceover files already in the Voiceover bin are not imported twice.
+Building again in the same project: Premiere reuses footage it already has, so the new timeline shares those clips.
 
 ## Command line
 
-From a checkout, with your own Python: `python -m pip install numpy opencv-python zstandard`, and ffmpeg on the PATH.
+From a checkout, with your own Python: `python -m pip install numpy opencv-python`, and ffmpeg on the PATH.
 
 ```
 python run.py "D:/videos/vod.mp4"                      # all types, 3s pre / 1s post, merge within 4s
@@ -112,11 +99,14 @@ the counter changes (~0.1 s), not the start of the fight; use the "before" paddi
 python -m pytest tests -q
 ```
 
-- `tests/test_build_pieces.py`: the cut rule (lead-in, first K/D/A within reach, chaining, fallback "other",
-  no holes or overlaps). No media needed.
-- `tests/test_games.py`: splitting, joining and correcting games. `tests/test_red_label.py`: red always wins and is never blank.
+- `tests/test_cuts.py`: the cut rule (padding, joining, no holes or overlaps), the label colors, and that a broken add-on stops a build.
+- `tests/test_games.py`: splitting, joining and correcting games.
+
+No media needed.
 
 ## Working on it
+
+An `addon/` folder next to `scriptcut.py` (not in git) can add its own way of cutting: `addon.py` for the build (`Build` in `scriptcut.py`), `addon.js` for the panel (`MORE` in `panel/main.js`). Without that folder nothing changes.
 
 Link `%APPDATA%\Adobe\CEP\extensions\com.kdamarkers.panel` to `panel/` of your checkout; edits apply after reopening the panel.
 

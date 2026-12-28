@@ -21,7 +21,7 @@ if __name__ == "__main__":
         if done[0] % 10 == 0:
             say(f"PICS {done[0]}")
 
-    order = sorted(range(len(b["cuts"])), key=lambda i: b["cuts"][i]["x"])     # the script's own cuts first
+    order = sorted(range(len(b["cuts"])), key=lambda i: b["cuts"][i]["x"])     # the main cuts first
     hero = next((c for c in b["cuts"] if not c["x"] and len(c["has"]) and os.path.exists(c["file"])), None)
     if hero and not os.path.exists(os.path.join(d, "hero.jpg")):
         frame(hero["file"], hero["pic"], os.path.join(d, "hero.jpg"), 704, 396)
