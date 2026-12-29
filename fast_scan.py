@@ -31,11 +31,15 @@ def _vf(w, h, extra="", geom=None):
     return extra + f + ",format=gray"
 
 
-def coarse(video, dur, w, h, progress=None, hw=True, geom=None):
-    """Keyframe strips + their timestamps."""
-    cmd = [FFMPEG, "-hide_banner", "-loglevel", "info"] + (["-hwaccel", "cuda"] if hw else []) + \
-          ["-skip_frame", "nokey", "-i", video, "-vf", _vf(w, h, geom=geom) + ",showinfo",
-           "-fps_mode", "passthrough", "-f", "rawvideo", "-"]
+def coarse(video, dur, w, h, progress=None, hw=True, geom=None, also=None):
+    """Keyframe strips + their timestamps. also = (filter, file): a second picture of the same keyframes, written to that file."""
+    vf = _vf(w, h, geom=geom) + ",showinfo"
+    cmd = [FFMPEG, "-hide_banner", "-loglevel", "info", "-y"] + (["-hwaccel", "cuda"] if hw else []) + ["-skip_frame", "nokey", "-i", video]
+    if also:
+        cmd += ["-filter_complex", f"[0:v]split=2[a][b];[a]{vf}[k];[b]{also[0]}[c]", "-map", "[k]", "-fps_mode", "passthrough", "-f", "rawvideo", "-",
+                "-map", "[c]", "-fps_mode", "passthrough", "-f", "rawvideo", also[1]]
+    else:
+        cmd += ["-vf", vf, "-fps_mode", "passthrough", "-f", "rawvideo", "-"]
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     times = []
     def read_err():
@@ -55,7 +59,7 @@ def coarse(video, dur, w, h, progress=None, hw=True, geom=None):
     p.wait(); th.join()
     if not frames or len(times) < len(frames):
         if hw:                                   # no NVIDIA / CUDA problem: fall back to CPU
-            return coarse(video, dur, w, h, progress, hw=False, geom=geom)
+            return coarse(video, dur, w, h, progress, hw=False, geom=geom, also=also)
         raise RuntimeError("ffmpeg returned no keyframes")
     return np.stack(frames), np.array(times[:len(frames)])
 
@@ -95,13 +99,15 @@ def clock_resets(reads):
     return out
 
 
-def scan(video, dur, w, h, progress=None):
+def scan(video, dur, w, h, progress=None, also=None, got=None):
+    """also: see coarse. got(times) is called once that file is there."""
     if progress: progress(0, "finding the HUD")
     hud = hud_locate.find(video, dur, w, h)
     if hud is None and abs(w / h - 16 / 9) > 0.02:
         return dict(hud_found=False, hud_frames=0, read_ok=0, games=[], events=[], flags=[], keyframes=0, hud=None)
     geom = tuple(hud["crop"]) if hud else None
-    arr, times = coarse(video, dur, w, h, progress, geom=geom)
+    arr, times = coarse(video, dur, w, h, progress, geom=geom, also=also)
+    if got: got(times)
     lay = layout(arr)
     if lay is None:
         return dict(hud_found=False, hud_frames=0, read_ok=0, games=[], events=[], flags=[], keyframes=len(arr),

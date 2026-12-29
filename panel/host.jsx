@@ -1,8 +1,8 @@
 // Premiere-side (ExtendScript) half of the League Prep panel.
 // Every function returns a plain string; errors come back as "ERR: ...".
-// Markers this panel creates carry TAG at the start of their comment, and only those are ever removed.
+// Markers this panel creates carry a tag at the start of their comment, and only those are ever removed.
 
-var KDA_TAG = "[KDA]";
+var KDA_TAG = "[KDA]", ABILITY_TAG = "[ABILITY]";
 
 function kda_findItem(root, nodeId) {
     for (var i = 0; i < root.children.numItems; i++) {
@@ -38,10 +38,10 @@ function kda_selected() {
     } catch (e) { return "ERR: " + e; }
 }
 
-function kda_removeTagged(markers) {
+function kda_removeTagged(markers, tag) {                  // tag: KDA_TAG when left out
     var n = 0, m = markers.getFirstMarker(), del = [];
     while (m) {
-        if (m.comments && m.comments.indexOf(KDA_TAG) === 0) del.push(m);
+        if (m.comments && m.comments.indexOf(tag || KDA_TAG) === 0) del.push(m);
         m = markers.getNextMarker(m);
     }
     for (var i = 0; i < del.length; i++) { markers.deleteMarker(del[i]); n++; }
@@ -74,7 +74,7 @@ function kda_clear(nodeId) {
     try {
         var pi = kda_findItem(app.project.rootItem, nodeId);
         if (!pi) return "ERR: clip not found in project";
-        return "OK removed=" + kda_removeTagged(pi.getMarkers());
+        return "OK removed=" + (kda_removeTagged(pi.getMarkers()) + kda_removeTagged(pi.getMarkers(), ABILITY_TAG));
     } catch (e) { return "ERR: " + e; }
 }
 
@@ -200,7 +200,8 @@ function sc_pieces(seqName) {
 
 // Opens the sequence and moves the playhead to a cut. Found by its clip name ("G7 3 ASSIST"), so it still works after
 // the editor moved things around; "G7 3 " (prefix) is tried next in case only the kind in the name differs.
-function sc_goto(seqName, clipName, prefix) {
+// plus: seconds after the start of the cut (before it when negative).
+function sc_goto(seqName, clipName, prefix, plus) {
     try {
         var seq = sc_byName(seqName);
         if (!seq) return "ERR: nosequence";
@@ -216,8 +217,10 @@ function sc_goto(seqName, clipName, prefix) {
         if (!hit) return "ERR: nocut";
         var act = app.project.activeSequence;
         if (!act || act.sequenceID !== seq.sequenceID) app.project.openSequence(seq.sequenceID);
-        seq.setPlayerPosition(String(hit.start.ticks));
-        return "OK " + hit.start.seconds;
+        var at = new Time();
+        at.seconds = Math.max(0, hit.start.seconds + (parseFloat(plus) || 0));
+        seq.setPlayerPosition(String(parseFloat(plus) ? at.ticks : hit.start.ticks));
+        return "OK " + at.seconds;
     } catch (e) { return "ERR: " + e; }
 }
 
@@ -263,5 +266,66 @@ function kda_applyPath(mediaPath, data) {
         var out = "";
         for (var i = 0; i < items.length; i++) out = data ? kda_apply(items[i].nodeId, data) : kda_clear(items[i].nodeId);
         return out;
+    } catch (e) { return "ERR: " + e; }
+}
+
+// Ability markers on the footage, by file path. gamesBin: the bin of this build; footage that was in the project already is used
+// where it is. Premiere is slow with markers, so the panel does both in small steps to keep Premiere responsive.
+function ab_items(mediaPath, gamesBin) {
+    var want = sc_norm(mediaPath), items = [], bin = null, r = app.project.rootItem.children;
+    for (var b = 0; b < r.numItems; b++) if (r[b].type === ProjectItemType.BIN && r[b].name === gamesBin) bin = r[b];
+    var look = function (root) {
+        sc_walk(root, function (pi) {
+            if (pi.type !== ProjectItemType.CLIP) return;
+            var p = "";
+            try { p = pi.getMediaPath(); } catch (e0) {}
+            if (p && sc_norm(p) === want) items.push(pi);
+        });
+    };
+    if (bin) look(bin);
+    if (!items.length) look(app.project.rootItem);
+    return items;
+}
+// data: lines "t\tname\tcomment\tcolorIndex". Stops after about half a second; added: how many of the lines it did.
+function ab_apply(mediaPath, data, gamesBin) {
+    try {
+        var items = ab_items(mediaPath, gamesBin), lines = decodeURIComponent(data).split("\n"), t0 = new Date().getTime(), j = 0, sets = [];
+        if (!items.length) return "ERR: this video is not in the open project";
+        for (var i = 0; i < items.length; i++) sets.push(items[i].getMarkers());
+        for (; j < lines.length && (!j || new Date().getTime() - t0 < 500); j++) {
+            var f = lines[j].split("\t");
+            for (var k = 0; k < sets.length; k++) {
+                var mk = sets[k].createMarker(parseFloat(f[0]));
+                mk.name = f[1];
+                mk.comments = ABILITY_TAG + " " + f[2];
+                try { mk.setColorByIndex(parseInt(f[3], 10)); } catch (ce) {}
+            }
+        }
+        return "OK added=" + j + " ms=" + (new Date().getTime() - t0);
+    } catch (e) { return "ERR: " + e; }
+}
+// Removes the ability markers that aren't in data (lines as above, or empty) for about half a second. left: how many still have to go,
+// so call it until that is 0. have: the lines whose marker is there already.
+function ab_clear(mediaPath, gamesBin, data) {
+    try {
+        var items = ab_items(mediaPath, gamesBin), del = [], have = [], n = 0, t0 = new Date().getTime(), want = {};
+        if (!items.length) return "ERR: this video is not in the open project";
+        var lines = data && items.length === 1 ? decodeURIComponent(data).split("\n") : [];
+        for (var j = 0; j < lines.length; j++) { var f = lines[j].split("\t"); want[Math.round(parseFloat(f[0]) * 20) + f[1]] = [j, ABILITY_TAG + " " + f[2], f[3]]; }
+        for (var i = 0; i < items.length; i++) {
+            var markers = items[i].getMarkers(), m = markers.getFirstMarker();
+            while (m) {
+                if (m.comments && m.comments.indexOf(ABILITY_TAG) === 0) {
+                    var at = Math.round(m.start.seconds * 20), w = want[at + m.name] || want[(at - 1) + m.name] || want[(at + 1) + m.name], color = null;
+                    try { color = String(m.getColorByIndex()); } catch (ce) {}
+                    if (w && !w[3] && w[1] === m.comments && (color === null || color === w[2])) { w[3] = true; have.push(w[0]); }
+                    else del.push([markers, m]);
+                }
+                m = markers.getNextMarker(m);
+            }
+        }
+        var t1 = new Date().getTime();
+        while (n < del.length && (!n || new Date().getTime() - t1 < 500)) { var d = del[del.length - 1 - n]; d[0].deleteMarker(d[1]); n++; }
+        return "OK removed=" + n + " left=" + (del.length - n) + " ms=" + (t1 - t0) + "+" + (new Date().getTime() - t1) + " have=" + have.join(",");
     } catch (e) { return "ERR: " + e; }
 }

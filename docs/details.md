@@ -7,6 +7,7 @@ Everything the [front page](../README.md) leaves out.
 - [Files and games](#one-file-per-game-or-many-games-in-one-file)
 - [Command line](#command-line)
 - [How the reading works](#how-the-reading-works)
+- [Abilities](#abilities)
 - [Tests](#tests) and [working on it](#working-on-it)
 
 ## The panel
@@ -93,6 +94,26 @@ Limits: the game itself must be 16:9 and drawn at 45-130% of the video height. T
 (a facecam over it or a cropped-off HUD can't be read). Below ~60% size reading gets weaker. Marker time = when
 the counter changes (~0.1 s), not the start of the fight; use the "before" padding.
 
+## Abilities
+
+Off unless you turn on **Mark abilities**. Each use of the chosen abilities becomes a clip marker named `Q`, `W`, `E` or `R` whose comment starts with
+`[ABILITY]`. The cuts don't change. The built project has **Remove** and **Put back** for them. Colors and seconds: "Colors and timing".
+The markers sit on the footage, so every timeline that uses that clip shows them; a new build replaces the ability markers of the clips it shares.
+On a new cut timeline 400 markers take about 15 seconds. On clips a timeline already uses (**Only add markers**, **Remove**, **Put back**) Premiere needs up to
+half a second per marker, and more while a timeline with many cuts of that clip is open; close it first.
+
+`abilities.py` does the reading:
+
+- **Find the bar**: searched around its usual spot, at the sizes the game's interface can have. A shrunk or moved game works when the bar is still sharp enough.
+- **Keyframes**: the bar comes out of the same pass as the score. A video that was scanned before needs one extra pass, once (about 10 to 20 s per game).
+- **Look closer** where a countdown started between two keyframes: 10 pictures a second, only around fights unless you chose the whole game.
+  A cast is the moment the countdown starts. Abilities with charges count each charge used.
+- **Champion**: the four icons are compared with those of every champion in `abilities.npz` (made from Riot's Data Dragon by `tools/make_abilities.py`; run it for new champions).
+
+Results are saved in `work/` (`_bars` and `_casts` files). In tests with 12 champions around 9 in 10 casts or more were found. Weakest: abilities you switch on and off,
+and abilities that are ready again within 2 seconds. An ability used without a cooldown showing can't be seen.
+`python scriptcut.py ... --abilities QWER --ab-when fights` does the same from the command line.
+
 ## Tests
 
 ```
@@ -101,6 +122,7 @@ python -m pytest tests -q
 
 - `tests/test_cuts.py`: the cut rule (padding, joining, no holes or overlaps), the label colors, and that a broken add-on stops a build.
 - `tests/test_games.py`: splitting, joining and correcting games.
+- `tests/test_abilities.py`: when a countdown is a cast, which cut it belongs to, and that an unreadable bar never stops a build.
 
 No media needed.
 

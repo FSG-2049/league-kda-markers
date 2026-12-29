@@ -16,6 +16,9 @@ Rules:
   nothing is removed: every game is on the timeline from its first to its last frame, cut into pieces.
   audio        = A1 full mix, A2 mic, A3 game, A4+ the rest (audio_roles.py decides per file)
 
+Abilities (--abilities QWER, off unless asked for): every time the player uses one of them becomes a clip marker, around the
+fights or in the whole game (abilities.py). They never change the cuts.
+
 Add-ons: with an addon/ folder next to this file, addon/addon.py can put its own cuts on the timeline (see Build).
 """
 import argparse, importlib.util, json, os, re, subprocess, sys, time, urllib.parse
@@ -39,8 +42,8 @@ def natural(s):
     return [int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", s)]
 
 
-def kda_scan(video, progress):
-    p = subprocess.Popen([sys.executable, "-u", os.path.join(HERE, "scan.py"), video], stdout=subprocess.PIPE,
+def kda_scan(video, progress, bars=False):
+    p = subprocess.Popen([sys.executable, "-u", os.path.join(HERE, "scan.py"), video] + (["--bars"] if bars else []), stdout=subprocess.PIPE,
                          stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
     result = err = None
     for line in p.stdout:
@@ -358,6 +361,10 @@ def main():
     ap.add_argument("--ask", action="store_true", help="stop with CHECK <json> when the game list needs a look")
     ap.add_argument("--suffix", default="", help='added to the sequence names, e.g. " 2"')
     ap.add_argument("--build", help="folder for a saved build (build.json + plan.json) instead of --out")
+    ap.add_argument("--abilities", default="", help="mark every use of these, e.g. QWER or R")
+    ap.add_argument("--ab-when", choices=("fights", "game"), default="fights", help="only around kills, deaths, assists and cuts, or the whole game")
+    ap.add_argument("--ab-pre", type=float, default=10.0, help="seconds before a kill, death or assist")
+    ap.add_argument("--ab-post", type=float, default=3.0, help="seconds after it")
     ap.add_argument("--peek", action="store_true")
     ap.add_argument("--hero", help="with --peek: write a picture here")
     cls.args(ap)
@@ -377,6 +384,7 @@ def main():
         iss.add(w, "Label colors", "Labels")
     edits = json.loads(a.games) if a.games else None
     kinds = [k for k in a.kinds.split(",") if k in ("kill", "death", "assist")]
+    a.abilities = "".join(s for s in "QWER" if s in a.abilities.upper())
 
     clips, fps = b.source()
 
@@ -388,7 +396,7 @@ def main():
         prog = lambda p, i=i, nm=nm: say(f"PROGRESS {int(5 + 85 * (i + p / 100 * 0.9) / len(paths))} "
                                          f"file {i + 1}/{len(paths)}: reading K/D/A")
         prog(0)
-        scans[v] = kda_scan(v, prog)
+        scans[v] = kda_scan(v, prog, bool(a.abilities))
         if a.build:     # draw it in the panel while the rest is still being read
             for c in [c for c in clips if c["local"] == v]:
                 c["scan"] = scans[v]
@@ -471,6 +479,8 @@ def main():
             c["pieces"].append(dict(start=lo, end=hi, kind="gap", cut=None))
         c["pieces"].sort(key=lambda p: p["start"])
 
+    used = mark_abilities(a, games, iss) if a.abilities else None
+
     # ---- Premiere XML ----
     say("PROGRESS 92 writing the Premiere XML")
     v0 = ffprobe_info(clips[0]["local"])
@@ -499,7 +509,7 @@ def main():
         pos += c["frames"] / fps + a.gap
     more = b.plan(clips, games)
     plan = dict(name=name, folder=folder, xml=os.path.abspath(xml_path), fps=fps, sequences=seqs, labels=labels,
-                gap=a.gap, pieces=seq_pieces, warnings=iss.lines, **more,
+                gap=a.gap, pieces=seq_pieces, warnings=iss.lines, **more, **(dict(abilities=used["files"]) if used else {}),
                 summary=[dict(game=g["index"], name=g["parts"][0]["clip"]["name"], cuts=len(g["cuts"]) + (0 if b.leads else len(g["extras"])),
                               extras=len(g["extras"]) if b.leads else 0,
                               kinds={k: sum(1 for ct in g["cuts"] + ([] if b.leads else g["extras"]) if ct["kind"] == k) for k in b.kinds},
@@ -511,7 +521,7 @@ def main():
         return say("RESULT " + os.path.abspath(plan_path))
     json.dump(plan, open(os.path.join(out_dir, "plan.json"), "w", encoding="utf-8"), indent=1, ensure_ascii=False)
     out = dict(v=1, id=os.path.basename(out_dir.rstrip("\\/")), name=name, created=int(time.time() * 1000), folder=folder,
-                 files=paths, sequence=seqs[0], labels=labels, totals=totals, asks=asks, edits=edits,
+                 files=paths, sequence=seqs[0], labels=labels, totals=totals, asks=asks, edits=edits, **(dict(abilities=used["build"]) if used else {}),
                  rows=game_rows(games), skipped=skipped, issues=iss.items, warnings=iss.lines, **b.saved(),
                  games=[dict(n=g["index"], len=round(sum(p["e"] - p["s"] for p in g["parts"]), 1),
                              file=g["parts"][0]["clip"]["name"]) for g in games],
@@ -521,6 +531,60 @@ def main():
     json.dump(out, open(path, "w", encoding="utf-8"), indent=0, ensure_ascii=False)
     say("PROGRESS 95 ready to import")
     say("RESULT " + os.path.abspath(path))
+
+
+def mark_abilities(a, games, iss):
+    """Every use of the chosen abilities. -> dict(files=[what gets which markers], build=what the panel shows); each cut gets its own
+    in ct["used"]. A video whose ability bar can't be read is reported, it never stops the build."""
+    import abilities as ab
+    by_file, files = {}, []
+    out = dict(slots=a.abilities, when=a.ab_when, count={s: 0 for s in a.abilities}, champs={})
+    for g in games:
+        for p in g["parts"]:
+            by_file.setdefault(p["clip"]["local"], []).append((g, p))
+    for n, (video, parts) in enumerate(by_file.items(), 1):
+        name = os.path.basename(video); tell = lambda x: say("ABILITIES " + json.dumps(dict(i=n, n=len(by_file), name=name, pct=int(100 * x))))
+        tell(0)
+        spans, within = [], []
+        for g, p in parts:
+            c = p["clip"]; at = c["src_in"]; spans.append((at + p["s"], at + p["e"]))
+            within += [(at + e["t"] - a.ab_pre, at + e["t"] + a.ab_post) for e in c["events"] if p["a"] <= e["t"] <= p["b"]]
+            within += [(at + ct["start"], at + ct["end"]) for ct in g["cuts"] + g["extras"] if ct["clip"] is c]
+        try:
+            casts, bar = ab.find_casts(video, ab.base_of(video), a.abilities, spans, within if a.ab_when == "fights" else None, tell)
+        except Exception as e:
+            casts, bar = None, None
+            iss.add(f"{name}: abilities not read ({type(e).__name__}: {e})")
+        if casts is None:
+            iss.add(f"{name}: no ability bar found, so no abilities are marked", "Abilities not marked", name, f"I couldn't read the ability bar in {name}.")
+            continue
+        marks = {}
+        for (g, p), (lo, hi) in zip(parts, spans):
+            at = p["clip"]["src_in"]; who = ab.who(bar, lo, hi)
+            if who:
+                out["champs"][str(g["index"])] = who
+                if a.build:
+                    ab.icons(who[0], os.path.join(os.path.dirname(os.path.abspath(a.build)), "_icons"))
+            mine = [ct for ct in g["cuts"] + g["extras"] if ct["part"] is p]
+            for t, s in casts:
+                if not lo <= t <= hi:
+                    continue
+                marks[(t, s)] = dict(t=t, slot=s, text=f"{who[1] + ' ' if who else ''}{s}, game {g['index']}")
+                near = min(mine, key=lambda ct: cast_gap(ct, t - at, a), default=None)
+                if near and cast_gap(near, t - at, a) < 1e9:
+                    near.setdefault("used", []).append((s, t - at))
+        for t, s in marks:
+            out["count"][s] += 1
+        files.append(dict(path=os.path.abspath(video), name=name, marks=[marks[k] for k in sorted(marks)]))
+    return dict(files=files, build=out)
+
+
+def cast_gap(ct, t, a):
+    """How far a cast is from a cut: 0 inside it. Too far to belong to it: 1e9"""
+    lo = min([ct["start"]] + [e["t"] - a.ab_pre for e in ct["events"]]); hi = max([ct["end"]] + [e["t"] + a.ab_post for e in ct["events"]])
+    if not lo <= t <= hi:
+        return 1e9
+    return max(ct["start"] - t, t - ct["end"], 0)
 
 
 def holes(pieces, dur):
@@ -553,11 +617,12 @@ def cut_row(g, ct, build):
     c = ct["clip"]
     kind = ct["kind"].replace("x_", "")
     look = ct["events"][0]["t"] - 0.7 if ct["events"] else ct["look"]      # the moment for the picture
+    more = dict(used=[[s, round(off + t - ct["part"]["s"], 1)] for s, t in sorted(ct["used"], key=lambda x: x[1])]) if ct.get("used") else {}
     return dict(g=g["index"], ref=ct["ref"], kind=kind, x=ct["marker"] is None and build.leads, t=round(off + ct["start"] - ct["part"]["s"], 2),
                 dur=round(ct["end"] - ct["start"], 2), src=round(c["src_in"] + ct["start"], 3), file=c["local"],
                 seq=round(c["pos"] + ct["start"], 3), clip=f"G{g['index']} {ct['ref']} {kind.upper()}",
                 has=[k for k, v in n.items() if v], words=words, kda="/".join(map(str, ct["events"][-1]["kda"])) if ct["events"] else "",
-                pic=round(c["src_in"] + min(look, ct["end"] - 0.6), 2), **build.words(g, ct))
+                pic=round(c["src_in"] + min(look, ct["end"] - 0.6), 2), **more, **build.words(g, ct))
 
 
 def check_words(i, chk):

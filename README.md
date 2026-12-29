@@ -72,6 +72,11 @@ They're Premiere's own label colors. Change them, and how long the cuts are, und
 
 A death or an assist works the same way as a kill. Want longer cuts? Change the seconds under **Colors and timing**.
 
+## Mark your abilities
+
+Turn on **Mark abilities** before a build and every Q, W, E or R you use becomes a small marker on the clip: Q blue, W yellow, E white, R purple.
+Pick which ones, and whether you want them only **around fights** or in the **whole game**. The panel shows your champion's own icons, also next to every cut.
+
 ## One file or many
 
 <p align="center"><img src="docs/images/games.png" width="860" alt="One file per game, many games in one file, or one game over two files all work. A new game starts when the score or the game clock goes back to zero."></p>
@@ -92,7 +97,7 @@ The panel only asks GitHub for the latest version; nothing about you or your vid
 
 | Works with | Can't read |
 | --- | --- |
-| Summoner's Rift and Arena | A score that's covered or cropped off |
+| Summoner's Rift and Arena | A score or ability bar that's covered or cropped off |
 | A game that's shrunk or moved on screen | A game that isn't 16:9 |
 | Videos in other sizes than 1080p | A game drawn smaller than 45% of the video height |
 
@@ -100,6 +105,6 @@ The panel only asks GitHub for the latest version; nothing about you or your vid
 
 ---
 
-<sub>League Prep isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</sub>
+<sub>League Prep isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games and all associated properties are trademarks or registered trademarks of Riot Games, Inc. Champion and ability icons © Riot Games, Inc.</sub>
 
 <sub>© 2026 FSGLoL. All rights reserved. Free to use, also for paid work; the code may not be reused. See the [license](LICENSE).</sub>

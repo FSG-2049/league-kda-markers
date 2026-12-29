@@ -5,6 +5,7 @@ stdout protocol (one per line):
   RESULT <path to events json>
   ERROR <message>
 Results are cached in work/ keyed by path + size + mtime, so a second scan is instant.
+With --bars the ability bar is read too, in the same pass when there is one (<key>_bars<version>.npz, see abilities.py).
 """
 import hashlib, json, os, subprocess, sys
 import numpy as np
@@ -55,11 +56,23 @@ def main():
     key = hashlib.sha1(f"{os.path.abspath(video)}|{st.st_size}|{int(st.st_mtime)}".encode()).hexdigest()[:16]
     work = os.path.join(HERE, "work"); os.makedirs(work, exist_ok=True)
     out = os.path.join(work, f"{key}_v{READER_VERSION}_events.json")
-    if os.path.exists(out) and "--force" not in sys.argv:
+    known = os.path.exists(out) and "--force" not in sys.argv
+    bars = None
+    if "--bars" in sys.argv:
+        import abilities
+        bars = abilities.Bars(video, os.path.join(work, key), json.load(open(out)).get("games") if known else None)
+        if bars.known:
+            bars = None
+    if known:
+        if bars:
+            bars.read(lambda p: say(f"PROGRESS {p} reading the ability bar"))
         say("PROGRESS 100 cached"); say("RESULT " + out); return
     dur, w, h = probe(video)
     from fast_scan import scan
-    res = scan(video, dur, w, h, progress=lambda p, m: say(f"PROGRESS {p} {m}"))
+    more = dict(also=bars.also(), got=bars.got) if bars else {}
+    res = scan(video, dur, w, h, progress=lambda p, m: say(f"PROGRESS {p} {m}"), **more)
+    if bars:
+        bars.close()
     res.update(video=os.path.abspath(video), duration=dur)
     json.dump(res, open(out, "w"), indent=1)
     say("PROGRESS 100 done"); say("RESULT " + out)

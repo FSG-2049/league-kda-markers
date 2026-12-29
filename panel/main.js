@@ -96,8 +96,87 @@ function colorOf(b, c) { return tone((b && b.labels || {})[(c.x ? "x_" : "") + c
 function nameOf(c) { return kindName((c.x ? "x_" : "") + c.kind); }
 
 // ---------- timing settings ----------
-var TIMES = { gap: ["sc-gap", 30, 0], xpre: ["pre", 3, 0], xpost: ["post", 1, 0], xjoin: ["merge", 4, 0] };
+var TIMES = { gap: ["sc-gap", 30, 0], xpre: ["pre", 3, 0], xpost: ["post", 1, 0], xjoin: ["merge", 4, 0], abpre: ["ab-pre", 10, 0], abpost: ["ab-post", 3, 0] };
 function time(k) { var v = parseFloat(load(TIMES[k][0], TIMES[k][1])); return isNaN(v) ? TIMES[k][1] : v; }
+
+// ---------- abilities ----------
+// Every use of Q, W, E and R can become a marker on the clip (abilities.py reads them). Premiere's marker colors, by their number:
+var MCOLOR = { Green: [0, "#4cc27d"], Purple: [2, "#c58be0"], Orange: [3, "#f29a55"], Yellow: [4, "#e2c13e"], White: [5, "#f2f2f4"], Blue: [6, "#5b9dff"], Cyan: [7, "#45bccb"] };
+var SLOTS = ["Q", "W", "E", "R"], SLOT_COLOR = { Q: "Blue", W: "Yellow", E: "White", R: "Purple" }, ICONS = path.join(BUILDS, "_icons");
+function slotColor(s) { var c = load("ab-col-" + s, SLOT_COLOR[s]); return MCOLOR[c] ? c : SLOT_COLOR[s]; }
+function slotTone(s) { return MCOLOR[slotColor(s)][1]; }
+function slotIcon(champ, s, cls) { var f = champ && path.join(ICONS, champ + (s ? "_" + s : "") + ".jpg"); return f && fs.existsSync(f) ? h("img" + (cls || ""), { src: fileUrl(f), alt: "" }) : null; }
+function champOf(b, g) { var c = b.abilities && b.abilities.champs[g]; return c ? c[0] : ""; }
+function slotsOn() { return SLOTS.filter(function (s) { return N.ab.slots[s]; }); }
+function keepAb() { save("ab", N.ab.on ? "1" : "0"); save("ab-slots", slotsOn().join("") || "-"); save("ab-when", N.ab.when); }
+var whoNo = 0;
+function askWho() {                                        // which champions are in this footage, for the icons; the build doesn't wait for it
+  var p = N.peek; if (!N.ab.on || !p || N.busy) return;
+  var use = (p.videos || []).filter(function (v) { return v.use; }).map(function (v) { return v.path; }), what = use.length ? use : N.files.length ? N.files : [N.folder], key = what.join("|");
+  if (N.who && N.who.key === key) return;
+  var no = ++whoNo, who = N.who = { key: key, champs: [], busy: true };
+  py(["abilities.py", "--icons", ICONS, "--look"].concat(what), function (l) {
+    if (no !== whoNo || l.indexOf("WHO ")) return;
+    JSON.parse(l.slice(4)).champs.forEach(function (c) { if (!who.champs.some(function (x) { return x[0] === c[0]; })) who.champs.push(c); });
+    if (S.view === "build" && !typing()) draw();
+  }, function (e) { who.busy = false; if (e) log("champions: " + e); if (no === whoNo && S.view === "build" && !typing()) draw(); });
+}
+function abilityBox() {
+  var on = N.ab.on, sel = slotsOn(), who = N.who || { champs: [] }, champs = who.champs, fights = N.ab.when === "fights", sum = 0;
+  sel.forEach(function (s) { sum += (fights ? { Q: 18, W: 16, E: 20, R: 5 } : { Q: 55, W: 50, E: 75, R: 12 })[s]; });      // measured, per game
+  var near5 = function (x) { return Math.max(5, Math.round(x / 5) * 5); };
+  var row = function (c, face) {
+    return h("div.keysrow" + (face ? ".face" : ""), null, face ? slotIcon(c[0], "", ".f") || h("span") : null, SLOTS.map(function (s) {
+      return h("button.key", { "data-k": "ab-" + (c ? c[0] : "") + s, "aria-pressed": String(!!N.ab.slots[s]), "aria-label": s + (c ? ", " + c[1] : ""), onclick: function () { N.ab.slots[s] = !N.ab.slots[s]; keepAb(); draw(); } },
+        c ? slotIcon(c[0], s) : null, h("b", null, s), h("i", { style: { background: slotTone(s) } })); }));
+  };
+  var b = h("button.switch", { "data-k": "ab", onclick: function () { N.ab.on = !on; keepAb(); draw(); askWho(); } }, h("span"));
+  b.setAttribute("role", "switch"); b.setAttribute("aria-checked", String(on)); b.setAttribute("aria-label", "Mark abilities");
+  return h("div.abil", null, h("div.row", null, h("span.grow", null, h("strong", { style: { display: "block" } }, "Mark abilities"), h("span.dim", null, "A marker each time you use one")), b),
+    !on ? null : [champs.length > 1 && champs.length < 4 ? champs.map(function (c) { return row(c, true); }) : row(champs.length === 1 ? champs[0] : null),
+      champs.length > 3 ? h("div.row.faces", null, champs.slice(0, 8).map(function (c) { var f = slotIcon(c[0], "", ".f"); if (f) f.title = c[1]; return f; }), h("span.dim", null, champs.length + " champions")) : null,
+      h("div.seg", null, [["fights", "Around fights"], ["game", "Whole game"]].map(function (x) {
+        return h("button" + (N.ab.when === x[0] ? ".on" : ""), { "data-k": "ab-" + x[0], "aria-pressed": String(N.ab.when === x[0]), onclick: function () { N.ab.when = x[0]; keepAb(); draw(); } }, x[1]); })),
+      h("p.dim", { role: "status" }, !sel.length ? "Pick at least one ability." : "About " + near5(sum) + " markers and " + near5(4 + sum * (N.mode === "markers" ? .55 : .15)) + " more seconds per game." + (who.busy && !champs.length ? " Looking for your champion\u2026" : ""))]);
+}
+// Premiere takes 0.1 to 0.4 s per marker on a clip a timeline uses, and longer the more cuts of it are open. So only what differs is touched, in small steps.
+function clearAbilities(file, bin, data, tell, n) {        // -> Promise of the marks that are there already, or null when the clip isn't in the open project
+  return host("ab_clear", [file, bin, data]).then(function (r) {
+    var k = /removed=(\d+) left=(\d+) .*have=([\d,]*)/.exec(r); if (!k) return null;
+    n = (n || 0) + +k[1]; if (+k[2] && tell) tell(n, n + +k[2]);
+    return +k[2] ? clearAbilities(file, bin, data, tell, n) : k[3] ? k[3].split(",").map(Number) : [];
+  });
+}
+function addAbilities(file, bin, rows, tell, at) {         // -> Promise of true when all are in
+  at = at || 0; if (at >= rows.length) return Promise.resolve(true);
+  return host("ab_apply", [file, enc(rows.slice(at, at + 40)), bin]).then(function (r) {
+    var k = /OK added=(\d+)/.exec(r); if (!k || !+k[1]) return false;
+    at += +k[1]; if (tell) tell(at, rows.length); return addAbilities(file, bin, rows, tell, at);
+  });
+}
+function markAbilities(b, plan, problem, tell) {           // puts the ability markers of a build on its clips, instead of older ones
+  var bin = b.bin || "Games";
+  return (plan.abilities || []).reduce(function (chain, f) {
+    var rows = f.marks.map(function (m) { return [m.t, m.slot, m.text, MCOLOR[(b.abilities.colors || {})[m.slot] || slotColor(m.slot)][0]]; });
+    return chain.then(function () { return clearAbilities(f.path, bin, rows.length ? enc(rows) : "", tell && function (n, of) { tell("Removing " + n + " of " + of); }); }).then(function (have) {
+      return have && addAbilities(f.path, bin, rows.filter(function (x, i) { return have.indexOf(i) < 0; }), tell && function (n, of) { tell("Adding " + n + " of " + of); });
+    }).then(function (ok) { if (!ok) problem("Ability markers are missing", f.name, "Premiere didn't take the ability markers for " + f.name + "."); });
+  }, Promise.resolve());
+}
+function abilityRow(b) {                                   // on a built project
+  var a = b.abilities; if (!a) return null;
+  var words = a.slots.split("").map(function (s) { return a.count[s] + " " + s; }).join(", ");
+  var click = btn(a.off ? "Put back" : "Remove", function () {
+    if (S.abBusy) return;
+    var bad = 0, off = !a.off, plan = JSON.parse(fs.readFileSync(path.join(b.dir, "plan.json"), "utf8")), say = function (t) { S.ab = t && S.abBusy ? t + ". Closing the timeline makes this faster." : t; if (S.view === "built") draw(); };
+    S.abBusy = true; say(off ? "Removing" : "Putting them back");
+    markAbilities(b, off ? { abilities: plan.abilities.map(function (f) { return { path: f.path, name: f.name, marks: [] }; }) } : plan, function () { bad++; },
+      say).then(function () {
+        S.abBusy = false; if (!bad) { a.off = off; saveBuild(b); } say(bad ? "Open the project " + b.name + " is in first." : ""); });
+  }, ".small");
+  click.disabled = !!S.abBusy;
+  return h("div.row", null, h("span.grow", null, h("strong", { style: { display: "block" } }, "Ability markers"), h("span.dim", { role: "status" }, S.ab || (a.off ? "Removed from the clips" : words + (a.when === "fights" ? ", around fights" : ", whole game")))), click);
+}
 
 // ---------- saved builds ----------
 var builds = [], openId = load("open", "");
@@ -110,7 +189,7 @@ function readBuilds() {
 }
 function current() { return builds.filter(function (b) { return b.id === openId; })[0] || builds[0] || null; }
 function saveBuild(b) { var c = Object.assign({}, b); delete c.dir; fs.writeFileSync(path.join(b.dir, "build.json"), JSON.stringify(c), "utf8"); }
-function openBuild(b) { openId = b.id; save("open", b.id); S.sel = 0; S.game = "all"; S.kind = "all"; S.src = "both"; S.tiles = { kill: true, death: true, assist: true }; S.more = ""; S.jump = ""; jumpNo++; clearTimeout(jumpTimer); }
+function openBuild(b) { openId = b.id; save("open", b.id); S.sel = 0; S.game = "all"; S.kind = "all"; S.src = "both"; S.tiles = { kill: true, death: true, assist: true }; S.more = ""; S.jump = ""; S.ab = ""; jumpNo++; clearTimeout(jumpTimer); }
 function footageGone(b) { return !(b.files || []).some(function (f) { return fs.existsSync(f); }); }
 function heroOf(b) { var p = path.join(b.dir, "hero.jpg"); return fs.existsSync(p) ? fileUrl(p) : ""; }
 function mainCuts(b) { return MORE.split(b) ? b.cuts.filter(function (c) { return !c.x; }) : b.cuts; }
@@ -120,7 +199,8 @@ var S = { view: load("view", "build"), page: 0, sel: 0, game: "all", kind: "all"
           more: "", jump: "", fail: "", failAt: null, msg: "", colorsFrom: "build" };
 // what the "New build" card is about to build
 var N = { folder: "", files: [], peek: null, mode: "cut", kinds: { kill: true, death: true, assist: true },
-          edits: null, busy: false, error: "" };
+          edits: null, busy: false, error: "", who: null,
+          ab: { on: load("ab", "0") === "1", when: load("ab-when", "fights"), slots: load("ab-slots", "QWER").split("").reduce(function (o, s) { o[s] = true; return o; }, {}) } };
 var run = null;                                            // the build that is running
 
 // ---------- add-on ----------
@@ -277,7 +357,7 @@ function peek(first) {
     if (first && res.hero) res.hero = fileUrl(res.hero) + "?" + Date.now();
     MORE.peeked(res, first);
     if (first && N.uses) res.videos.forEach(function (v) { v.use = N.uses.indexOf(path.basename(v.path).toLowerCase()) >= 0; });   // building again: the same videos as last time
-    N.uses = null; N.peek = res; draw();
+    N.uses = null; N.peek = res; draw(); askWho();
   });
 }
 function pickFolder() {
@@ -299,7 +379,7 @@ function newCard() {
     h("p", null, N.busy ? "Looking at the footage…" : "Pick a project folder, or select videos in Premiere."),
     N.busy ? null : h("div.row", null, btn("Choose folder", pickFolder, ".main"), btn("Use selected clips", pickSelected))));
   var secs = p.videos.reduce(function (a, v) { return a + (v.use ? v.dur : 0); }, 0), nv = p.videos.filter(function (v) { return v.use; }).length, m = MORE.card(p);
-  var none = !m.own && !(N.kinds.kill || N.kinds.death || N.kinds.assist), blocked = N.busy || !!m.problem || !!ADDON_ERROR || none || (!p.timeline && !nv);
+  var none = !m.own && !(N.kinds.kill || N.kinds.death || N.kinds.assist), blocked = N.busy || !!m.problem || !!ADDON_ERROR || none || (!p.timeline && !nv) || (N.ab.on && !slotsOn().length);
   var label = m.label || (N.mode === "cut" ? "Build " + p.name : "Add markers to " + p.name);
   return h("section.card", null,
     p.hero ? h("img.pic", { src: p.hero, alt: "" }) : null,
@@ -308,12 +388,14 @@ function newCard() {
         h("span.dim", { style: { flex: "none" } }, m.info || plural(nv, "video") + ", " + long(secs))),
       m.field,
       !p.timeline && p.videos.length > 1 ? h("details", null, h("summary", null, "Using " + nv + " of " + p.videos.length + " videos"), p.videos.map(function (v) {
-        return h("label.row", { style: { minHeight: "28px" } }, h("input", { type: "checkbox", checked: v.use, onchange: function () { v.use = this.checked; N.edits = null; draw(); } }), h("span.grow.cut1", { title: v.name }, v.name), h("span.dim", null, long(v.dur))); })) : null,
+        return h("label.row", { style: { minHeight: "28px" } }, h("input", { type: "checkbox", checked: v.use, onchange: function () { v.use = this.checked; N.edits = null; draw(); askWho(); } }), h("span.grow.cut1", { title: v.name }, v.name), h("span.dim", null, long(v.dur))); })) : null,
       m.problem ? h("div.notice", null, h("p", null, m.problem)) : null,
       m.notes,
       m.own ? null : h("div", null, h("div", { style: { fontWeight: 600, marginBottom: "5px" } }, m.tiles || "Find every"), kindTiles(N.kinds, null, function (k) { return tone(labelOf(k)); }, draw), m.under),
+      abilityBox(),
       m.own ? null : h("div.seg", null, [["cut", "Cut a new timeline"], ["markers", "Only add markers"]].map(function (x) {
         return h("button" + (N.mode === x[0] ? ".on" : ""), { "data-k": "mode-" + x[0], "aria-pressed": String(N.mode === x[0]), onclick: function () { N.mode = x[0]; draw(); } }, x[1]); })),
+      !m.own && N.mode === "markers" ? h("p.dim", null, "Goes faster if you close the timelines that use this footage first.") : null,
       m.foot ? m.foot(blocked) : h("button.btn.main.big.cut1", { disabled: blocked || !!run, onclick: startBuild }, run ? "Another build is running" : N.busy ? "Checking\u2026" : label)));
 }
 function savedCard(b) {
@@ -346,6 +428,7 @@ function again(b) {
   Object.assign(N, { folder: b.folder || "", files: b.folder ? [] : b.files.slice(), peek: null, edits: b.edits || null, mode: b.mode || "cut",
                      kinds: Object.assign({ kill: true, death: true, assist: true }, b.opts && b.opts.kinds) });
   N.uses = b.folder ? b.files.map(function (f) { return path.basename(f).toLowerCase(); }) : null;
+  if (b.opts && "ab" in b.opts) { N.ab.on = !!b.opts.ab; if (b.opts.ab) Object.assign(N.ab, { when: b.opts.ab.when, slots: Object.assign({}, b.opts.ab.slots) }); }
   MORE.again(b);
   S.view = "build"; peek(true);
 }
@@ -364,6 +447,10 @@ function findFootage(b, from) {
 }
 function removeMarkers(b) {
   Promise.all(b.files.map(function (f) { return host("kda_applyPath", [f, ""]); })).then(function (r) {
+    if (!b.abilities) return r;
+    return b.files.reduce(function (c, f) { return c.then(function () { return clearAbilities(f, b.bin || "Games", "", function (n, of) { S.msg = "Removing " + n + " of " + of + " ability markers\u2026"; if (S.view === "build") draw(); }); }).then(function (have) { if (have) b.abilities.off = true; }); }, Promise.resolve())
+      .then(function () { saveBuild(b); return r; });
+  }).then(function (r) {
     var n = r.reduce(function (a, x) { var m = /removed=(\d+)/.exec(x); return a + (m ? +m[1] : 0); }, 0);
     S.msg = n ? "Removed " + plural(n, "marker") + " from " + b.name + "." : "There were no markers to remove. " + b.name + " has to be in the open project.";
     go("build");
@@ -376,9 +463,9 @@ function startBuild() {
   var name = N.peek.name, m = MORE.start(name), mode = m.own ? "cut" : N.mode, d = new Date(), z = function (n) { return ("0" + n).slice(-2); };
   var id = d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + "-" + z(d.getHours()) + z(d.getMinutes()) + z(d.getSeconds()) + "-" + name.replace(/[^\w-]+/g, "_").slice(0, 40);
   var labels = {}; SC_KINDS.forEach(function (k) { labels[k[0]] = labelOf(k[0]); });
-  run = { name: name, dir: path.join(BUILDS, id), games: [], clip: { i: 0, n: N.peek.clips || N.peek.videos.filter(function (v) { return v.use; }).length, name: "" }, pct: 0, step: 0, steps: m.steps, mode: mode, labels: labels };
+  run = { name: name, dir: path.join(BUILDS, id), games: [], clip: { i: 0, n: N.peek.clips || N.peek.videos.filter(function (v) { return v.use; }).length, name: "" }, pct: 0, step: 0, steps: m.steps, mode: mode, labels: labels, ab: null, marks: N.ab.on };
   S.fail = ""; S.failAt = null; go("progress");
-  var kinds = ["kill", "death", "assist"].filter(function (k) { return N.kinds[k]; }), me = run, opts = Object.assign({ kinds: Object.assign({}, N.kinds) }, m.opts), folder = N.files.length ? null : N.folder;
+  var kinds = ["kill", "death", "assist"].filter(function (k) { return N.kinds[k]; }), me = run, ab = N.ab.on ? { when: N.ab.when, slots: Object.assign({}, N.ab.slots) } : null, opts = Object.assign({ kinds: Object.assign({}, N.kinds), ab: ab }, m.opts), folder = N.files.length ? null : N.folder;
   host("sc_project").then(function (r) {
     if (me.stopped) return;
     if (r.indexOf("OK ") !== 0) return failed("Premiere didn't answer: " + r);
@@ -388,6 +475,7 @@ function startBuild() {
     var a = ["scriptcut.py"].concat(sourceArgs(), ["--build", me.dir].concat(N.edits ? [] : ["--ask"], ["--labels", JSON.stringify(labels), "--suffix=" + suffix,
       "--gap", time("gap"), "--x-pre", time("xpre"), "--x-post", time("xpost"), "--x-join", time("xjoin")], m.own ? [] : ["--kinds", kinds.join(",")], m.args));
     if (N.edits) a.push("--games", JSON.stringify(N.edits));
+    if (ab) a.push("--abilities", SLOTS.filter(function (s) { return ab.slots[s]; }).join(""), "--ab-when", ab.when, "--ab-pre", time("abpre"), "--ab-post", time("abpost"));
     var result = null, check = null;
     me.step = 1;
     me.proc = py(a.map(String), function (l) {
@@ -395,6 +483,7 @@ function startBuild() {
       if (pg) { var x = (+pg[1] - 5) / 85 * me.clip.n - (me.clip.i - 1); me.pct = Math.max(0, Math.min(100, Math.round(x / 0.9 * 100))); if (+pg[1] >= 92) me.step = 2; }
       else if (l.indexOf("CLIP ") === 0) { me.clip = JSON.parse(l.slice(5)); me.pct = 0; }
       else if (l.indexOf("GAME ") === 0) me.games.push(JSON.parse(l.slice(5)));
+      else if (l.indexOf("ABILITIES ") === 0) me.ab = JSON.parse(l.slice(10));
       else if (l.indexOf("CHECK ") === 0) check = l.slice(6);
       else if (l.indexOf("RESULT ") === 0) result = l.slice(7);
       if (S.view === "progress") draw();
@@ -405,7 +494,8 @@ function startBuild() {
         if (check) { G = JSON.parse(fs.readFileSync(check, "utf8")); G.edits = { skip: [], join: [], apart: [], split: [], back: [] }; run = null; return go("games"); }
         var b = JSON.parse(fs.readFileSync(result, "utf8")), plan = JSON.parse(fs.readFileSync(path.join(me.dir, "plan.json"), "utf8"));
         b.dir = me.dir; b.mode = mode; b.opts = opts; b.folder = folder; b.project = me.project;
-        (mode === "cut" ? importCut(b, plan, suffix) : importMarkers(b, labels)).then(function () { finished(b); }, function (e) { failed(e.message || String(e)); });
+        if (b.abilities) b.abilities.colors = SLOTS.reduce(function (o, s) { o[s] = slotColor(s); return o; }, {});
+        (mode === "cut" ? importCut(b, plan, suffix) : importMarkers(b, labels, plan)).then(function () { finished(b); }, function (e) { failed(e.message || String(e)); });
       } catch (e) { failed(e.message); }
     });
   });
@@ -432,15 +522,18 @@ function pictures(b) {
 }
 function enc(rows) { return encodeURIComponent(rows.map(function (r) { return r.map(function (x) { return String(x == null ? "" : x).replace(/[\t\n\r]+/g, " "); }).join("\t"); }).join("\n")); }
 function must(r) { if (r.indexOf("OK") !== 0) throw new Error(r.replace(/^ERR: /, "")); return r; }
+function abilityNote(t) { if (run) { run.note = t + " ability markers."; if (S.view === "progress") draw(); } }
 function step(n) { if (run) { run.step = n; if (S.view === "progress") draw(); } }
 function importCut(b, plan, suffix) {
   step(2);
   var problem = function (title, chip, detail) { b.issues.push({ title: title, chip: chip, detail: detail }); b.warnings.push(detail); };
-  var bin = "Games" + (suffix ? " (build" + suffix + ")" : "");
+  var bin = b.bin = "Games" + (suffix ? " (build" + suffix + ")" : "");
   if (run) run.touched = true;                             // from here on something can be in the user's project
   return host("sc_import", [plan.xml, plan.sequences[0], bin, plan.sequences[1] || "", MORE.otherBin]).then(function (r) {
     must(r); step(3);
     return MORE.after(b, plan, bin, problem);
+  }).then(function () {
+    return markAbilities(b, plan, problem, abilityNote);
   }).then(function () {
     step(4); return host("sc_pieces", [plan.sequences[0]]);
   }).then(function (r) {
@@ -450,7 +543,7 @@ function importCut(b, plan, suffix) {
     b.arrived = b.cuts.length - lost.length;
   });
 }
-function importMarkers(b, labels) {
+function importMarkers(b, labels, plan) {
   step(3); if (run) run.touched = true;
   return b.files.reduce(function (chain, f) {
     return chain.then(function () {
@@ -458,22 +551,27 @@ function importMarkers(b, labels) {
         return [c.src.toFixed(3), (c.src + c.dur).toFixed(3), c.words || nameOf(c), "Game " + c.g + " | score after it " + c.kda, MARKER[labels[c.kind]] == null ? 5 : MARKER[labels[c.kind]]]; });
       return rows.length ? host("kda_applyPath", [f, enc(rows)]).then(must) : null;
     });
-  }, Promise.resolve());
+  }, Promise.resolve()).then(function () {
+    b.bin = "*";                                            // no bin has this name: every copy of the clip, like the markers above
+    return markAbilities(b, plan, function (title, chip, detail) { b.issues.push({ title: title, chip: chip, detail: detail }); b.warnings.push(detail); }, abilityNote);
+  });
 }
 function drawProgress(v) {
   if (!run) return drawBuild(v);
   var r = run, waiting = [], rows = r.games.map(function (g, i) {
     return h("div.gamebar", null, h("span.n", null, i + 1), h("span.lane.grow", null, g.cuts.map(function (c) { return h("i", { style: { left: c[0] + "%", background: tone(r.labels[c[1]]) } }); })), h("span.c", null, plural(g.cuts.length, "cut"))); });
-  if (r.step < 2) {
+  if (r.step < 2 && r.ab) rows.push(h("div.gamebar", { style: { marginTop: "10px" } }, h("span.grow", null, h("span.lane", null, h("span.fill", { style: { width: (r.ab.i - 1 + r.ab.pct / 100) / r.ab.n * 100 + "%" } }))), h("span.c", { style: { width: "90px" } }, "Abilities " + Math.round((r.ab.i - 1 + r.ab.pct / 100) / r.ab.n * 100) + "%")));
+  else if (r.step < 2) {
     var left = r.clip.n - Math.max(1, r.clip.i), n = r.games.length + 1;
     rows.push(h("div.gamebar", null, h("span.n", null, n), h("span.lane.grow", null, h("span.fill", { style: { width: r.pct + "%" } })), h("span.c", null, r.pct + "%")));
     for (var i = 1; i <= left; i++) waiting.push(h("div.gamebar.dim", null, h("span.n", null, n + i), h("span.lane.grow", { style: { background: "var(--pan)" } }), h("span.c", null, "Waiting")));
   }
   var steps = r.steps || (r.mode === "cut" ? ["look at the footage", "find kills, deaths and assists", "import the cut timeline into Premiere", "tidy up the project", "check that every cut arrived"]
                                : ["look at the footage", "find kills, deaths and assists", null, "add the markers to your clips", null]);
-  page(v, h("div", null, h("h1", null, "Building " + r.name), h("p.dim", { style: { marginTop: "4px" } }, r.step < 2 ? "Reading the kill counter in video " + Math.max(1, r.clip.i) + " of " + r.clip.n + ". Videos that were scanned before are instant." : "Putting it into Premiere. Leave Premiere alone for a moment.")),
+  page(v, h("div", null, h("h1", null, "Building " + r.name), h("p.dim", { style: { marginTop: "4px" } }, r.step < 2 && r.ab ? "Looking for your abilities in video " + r.ab.i + " of " + r.ab.n + "." : r.step < 2 ? "Reading the kill counter in video " + Math.max(1, r.clip.i) + " of " + r.clip.n + ". Videos that were scanned before are instant." : (r.note ? r.note + " " : "") + "Putting it into Premiere. Leave Premiere alone for a moment.")),
     h("div", null, rows, waiting),
-    h("ol.steps", null, steps.map(function (t, i) { return t && h("li" + (i > r.step ? ".dim" : ""), null, i <= r.step ? h("strong", null, i < r.step ? "Done " : "Now ") : "Next, ", i <= r.step ? t.charAt(0).toUpperCase() + t.slice(1) : t); })));
+    h("ol.steps", null, steps.map(function (t) { return [t]; }).reduce(function (l, t, i) { return l.concat([[t[0], i > r.step ? 0 : i < r.step ? 2 : i === 1 && r.ab ? 2 : 1]], i === 1 && r.marks ? [["find the abilities", r.step > 1 ? 2 : r.ab ? 1 : 0]] : []); }, []).map(function (x) {
+      var t = x[0]; return t && h("li" + (x[1] ? "" : ".dim"), null, x[1] ? h("strong", null, x[1] > 1 ? "Done " : "Now ") : "Next, ", x[1] ? t.charAt(0).toUpperCase() + t.slice(1) : t); })));
   v.appendChild(h("div.foot", null, h("button.btn.grow", { disabled: r.step >= 2, onclick: stopBuild }, "Stop")));
 }
 
@@ -551,7 +649,7 @@ function drawBuilt(v) {
     h("div.part.side", null, h("div", null, b.totals ? h("p", { style: { marginBottom: "8px" } }, h("strong", null, "Found in the footage. "), h("span.dim", null, "Click one to hide it in the bars.")) : null, kindTiles(S.tiles, b.totals, function (k) { return colorOf(b, { kind: k }); }, draw),
       h("div.legend", { style: { marginTop: "9px" } }, mainKinds(mainCuts(b)).filter(function (k) { return ["kill", "death", "assist"].indexOf(k) < 0; }).map(function (k) {
         return h("span", null, h("i", { style: { background: colorOf(b, { kind: k }) } }), kindName(k)); }), xs ? h("span", null, "Thin rows are the extras") : null)),
-    row || b.rows ? h("div.rule") : null, row,
+    row || b.rows || b.abilities ? h("div.rule") : null, row, abilityRow(b),
     b.rows ? h("div.row", null, h("span.grow", null, h("strong", { style: { display: "block" } }, "Games"), h("span.dim", null, plural(b.games.length, "game") + " in " + plural(nf, "file"))),
       footageGone(b) ? null : btn("Change", function () { G = { games: b.rows, skipped: b.skipped || [], asks: [], edits: { skip: [], join: [], apart: [], split: (b.edits && b.edits.split || []).slice(), back: [] } }; again(b); S.view = "games"; draw(); }, ".small")) : null));
   col.classList.add("wide", "w-built");
@@ -580,10 +678,10 @@ function select(i, wait) {                                 // wait: ms before Pr
   var no = ++jumpNo; clearTimeout(jumpTimer);
   if (wait) jumpTimer = setTimeout(function () { jump(b, i, no); }, wait); else jump(b, i, no);
 }
-function jump(b, i, no) {
+function jump(b, i, no, plus) {                            // plus: seconds from the start of the cut
   if (no !== jumpNo || S.view !== "cuts") return;
-  var c = b.cuts[i];
-  (b.mode === "markers" ? host("sc_gotoMedia", [c.file, c.src]) : host("sc_goto", [b.sequence, c.clip, "G" + c.g + " " + c.ref + " "])).then(function (r) {
+  var c = b.cuts[i]; plus = plus || 0;
+  (b.mode === "markers" ? host("sc_gotoMedia", [c.file, c.src + plus]) : host("sc_goto", [b.sequence, c.clip, "G" + c.g + " " + c.ref + " "].concat(plus ? [plus] : []))).then(function (r) {
     if (no !== jumpNo || S.view !== "cuts") return;
     S.jump = r.indexOf("OK") === 0 ? "" : /nosequence/.test(r) ? (b.mode === "markers" ? "Open a timeline with " + b.name + " on it to jump there." : "Open " + (b.project ? path.basename(b.project) : b.name + "'s project") + " in Premiere to jump to this cut.")
       : /nocut/.test(r) ? (b.mode === "markers" ? "Open a timeline with " + path.basename(c.file) + " on it to jump there." : "This cut isn't on the timeline anymore.") : "Premiere couldn't jump there.";
@@ -617,7 +715,11 @@ function drawShot(b) {
   var line = MORE.line(b, c); if (line == null) line = c.words ? c.words + ". Score after it: " + c.kda + "." : "";
   box.appendChild(h("div.info", null, h("div.row", { style: { alignItems: "baseline" } }, moved ? h("span.kind", { style: { background: colorOf(b, c) } }, nameOf(c)) : null,
       h("h1.grow", null, "Game " + c.g + (c.x && MORE.split(b) ? ", extra " : b.mode === "markers" ? ", marker " : ", cut ") + MORE.fullRef(c)), h("span.dim.num", null, clock(c.t) + " to " + clock(c.t + c.dur))),
-    h("p", null, line), c.note ? h("div.note", null, c.note) : null, S.jump ? h("p.warn", null, S.jump) : null));
+    h("p", null, line), usedRow(b, c), c.note ? h("div.note", null, c.note) : null, S.jump ? h("p.warn", null, S.jump) : null));
+}
+function usedRow(b, c) {                                   // the abilities of this cut; a click goes to that moment
+  return c.used && c.used.length ? h("div.used", null, c.used.map(function (u) {
+    return h("button", { title: "Go to " + u[0] + " at " + clock(u[1]), onclick: function () { jump(b, S.sel, ++jumpNo, u[1] - c.t); } }, h("i", { style: { background: slotTone(u[0]) } }), slotIcon(champOf(b, c.g), u[0]), h("span", null, u[0] + " ", h("span.dim.num", null, clock(u[1])))); })) : null;
 }
 function refreshThumbs() {
   var b = current();
@@ -646,8 +748,8 @@ function drawCuts(v) {
         return h("button.item" + (i === S.sel ? ".on" : ""), { "data-i": i, "data-k": "cut-" + i, onclick: function () { select(i); } },
           h("span.ref", { style: { borderColor: col, background: xs && c.x ? "transparent" : col, color: xs && c.x ? col : "#19191b" } }, MORE.ref(c)),
           h("img.th", { src: thumb(b, i), alt: "", loading: "lazy", onerror: function () { this.style.visibility = "hidden"; }, onload: function () { this.style.visibility = "visible"; } }),
-          h("span.grow", null, h("span.cut1", { style: { display: "block" } }, h("strong", null, nameOf(c) + MORE.ending(c)), S.game === "all" ? h("span.dim", null, " Game " + c.g) : null),
-            h("span.sub.cut1", { style: { display: "block" } }, c.note || words(c))),
+          h("span.grow", null, h("span.cut1", { style: { display: "block" } }, h("strong", null, nameOf(c) + MORE.ending(c)), S.game === "all" ? h("span.dim", null, " Game " + c.g) : null, c.used && !c.note && MORE.text(b, c) == null ? h("span.dim", null, (S.game === "all" ? ", " : " ") + c.words) : null),
+            c.used && !c.note && MORE.text(b, c) == null && champOf(b, c.g) ? h("span.mini", { title: c.used.map(function (u) { return u[0]; }).join(" ") }, c.used.slice(0, 12).map(function (u) { return slotIcon(champOf(b, c.g), u[0]); })) : h("span.sub.cut1", { style: { display: "block" } }, c.note || words(c))),
           h("span.r.num", null, h("strong", { style: { display: "block" } }, clock(c.t)), h("span.sub", null, Math.round(c.dur) + " s")));
       }) : h("p.dim", { style: { padding: "20px 8px", textAlign: "center" } }, "Nothing like that in this game."))))));
   drawTop(b); drawShot(b); count(b);
@@ -716,6 +818,10 @@ function drawColors(v) {
     h("div", null, h("h2", null, "Label colors"), h("div.labs" + (extra ? "" : ".one"), { style: { marginTop: "6px" } }, extra ? [h("span"), h("span.dim", null, "Main"), h("span.dim", null, "Extra")] : null,
       mainKinds().concat("gap").map(function (k) { return [h("span", null, kindName(k)), pickLab(k), kindDef("x_" + k) ? pickLab("x_" + k) : extra ? h("span") : null]; })),
       MORE.colorNote()), h("div.rule"),
+    h("div", null, h("h2", null, "Ability markers"), h("div.labs.one", { style: { marginTop: "6px" } }, SLOTS.map(function (k) {
+      var s = h("select", { "data-k": "ab-col-" + k, "aria-label": k + " marker color", onchange: function () { save("ab-col-" + k, s.value); draw(); } }, Object.keys(MCOLOR).map(function (c) { return new Option(c, c); }));
+      s.value = slotColor(k); s.style.background = slotTone(k); return [h("span", null, k), s]; })),
+      stepper("abpre", "Before a kill, death or assist"), stepper("abpost", "After it")), h("div.rule"),
     h("div", null, h("h2", null, "Timeline"), stepper("gap", "Empty space between videos")), h("p.dim", null, "Changes apply to the next build."));
 }
 
